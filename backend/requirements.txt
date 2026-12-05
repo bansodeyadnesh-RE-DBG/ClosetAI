@@ -1,0 +1,8 @@
+fastapi
+uvicorn[standard]
+python-multipart
+pydantic
+transformers
+pillow
+numpy
+scikit-learn

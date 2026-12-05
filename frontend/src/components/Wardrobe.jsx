@@ -1,0 +1,622 @@
+
+import { useEffect, useState } from "react";
+import { supabase } from "../lib/supabase";
+import OutfitGenerator from "./OutfitGenerator";
+
+const categories = [
+  { value: "tshirt", label: "T-Shirt" },
+  { value: "shirt", label: "Shirt" },
+  { value: "hoodie", label: "Hoodie" },
+  { value: "sweater", label: "Sweater" },
+  { value: "jacket", label: "Jacket" },
+  { value: "jeans", label: "Jeans" },
+  { value: "trousers", label: "Trousers" },
+  { value: "shorts", label: "Shorts" },
+  { value: "skirt", label: "Skirt" },
+  { value: "dress", label: "Dress" },
+  { value: "shoes", label: "Shoes" },
+  { value: "accessories", label: "Accessories" },
+  { value: "other", label: "Other" },
+];
+
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
+
+function Wardrobe({ user }) {
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [uploading, setUploading] = useState(false);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
+  const [editingItem, setEditingItem] = useState(null);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("all");
+
+  const [name, setName] = useState("");
+  const [category, setCategory] = useState("tshirt");
+  const [color, setColor] = useState("");
+  const [pattern, setPattern] = useState("");
+  const [notes, setNotes] = useState("");
+  const [file, setFile] = useState(null);
+
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  async function loadItems() {
+    setLoading(true);
+    setError("");
+
+    try {
+      const { data, error } = await supabase
+        .from("clothing_items")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (error) throw error;
+
+      const itemsWithImages = await Promise.all(
+        (data || []).map(async (item) => {
+          if (!item.image_path) {
+            return { ...item, imageUrl: null };
+          }
+
+          const { data: imageData, error: imageError } =
+            await supabase.storage
+              .from("wardrobe-images")
+              .createSignedUrl(item.image_path, 3600);
+
+          if (imageError) {
+            console.error("Image URL error:", imageError);
+            return { ...item, imageUrl: null };
+          }
+
+          return {
+            ...item,
+            imageUrl: imageData.signedUrl,
+          };
+        })
+      );
+
+      setItems(itemsWithImages);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadItems();
+  }, [user.id]);
+
+  async function handleAnalyzeImage(selectedFile) {
+    if (!selectedFile) return;
+
+    setAnalyzing(true);
+    setError("");
+    setMessage("");
+
+    try {
+      const formData = new FormData();
+      formData.append("file", selectedFile);
+
+      const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:8000";
+      const response = await fetch(`${apiUrl}/api/analyze-clothing`, {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData.detail || "AI analysis failed.");
+      }
+
+      const data = await response.json();
+
+      // Auto-fill form fields (you can still edit them before saving)
+      if (!name.trim()) setName(data.suggested_name);
+      setCategory(data.category);
+      setColor(data.color);
+      setPattern(data.pattern);
+
+      setMessage(
+        `AI detected: ${data.color} ${data.pattern} ${data.category} (${Math.round(
+          data.category_confidence * 100
+        )}% confidence). Review and save.`
+      );
+    } catch (err) {
+      setError(`Auto-detect unavailable: ${err.message}`);
+    } finally {
+      setAnalyzing(false);
+    }
+  }
+
+  async function handleUpload(event) {
+    event.preventDefault();
+
+    setError("");
+    setMessage("");
+
+    if (!name.trim()) {
+      setError("Please enter a clothing item name.");
+      return;
+    }
+
+    // A new item requires an image. An existing item does not.
+    if (!editingItem && !file) {
+      setError("Please select a clothing image.");
+      return;
+    }
+
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+
+    if (file && !allowedTypes.includes(file.type)) {
+      setError("Only JPG, PNG and WebP images are allowed.");
+      return;
+    }
+
+    if (file && file.size > MAX_FILE_SIZE) {
+      setError("Image size must be 5 MB or less.");
+      return;
+    }
+
+    setUploading(true);
+
+    let newImagePath = null;
+
+    try {
+      // Upload a replacement image only if the user selected one.
+      if (file) {
+        const extension = {
+          "image/jpeg": "jpg",
+          "image/png": "png",
+          "image/webp": "webp",
+        }[file.type];
+
+        newImagePath = `${user.id}/${crypto.randomUUID()}.${extension}`;
+
+        const { error: uploadError } = await supabase.storage
+          .from("wardrobe-images")
+          .upload(newImagePath, file, {
+            contentType: file.type,
+            cacheControl: "3600",
+            upsert: false,
+          });
+
+        if (uploadError) throw uploadError;
+      }
+
+      if (editingItem) {
+        const updateData = {
+          name: name.trim(),
+          category,
+          color: color.trim() || null,
+          pattern: pattern.trim() || null,
+          notes: notes.trim() || null,
+          updated_at: new Date().toISOString(),
+        };
+
+        // Preserve the old image unless a replacement was uploaded.
+        if (newImagePath) {
+          updateData.image_path = newImagePath;
+        }
+
+        const { error: updateError } = await supabase
+          .from("clothing_items")
+          .update(updateData)
+          .eq("id", editingItem.id);
+
+        if (updateError) throw updateError;
+
+        // Remove the old image only after the database update succeeds.
+        if (newImagePath && editingItem.image_path) {
+          const { error: oldImageError } = await supabase.storage
+            .from("wardrobe-images")
+            .remove([editingItem.image_path]);
+
+          if (oldImageError) {
+            console.error("Old image cleanup failed:", oldImageError);
+            setMessage(
+              "Item updated, but its old image could not be removed."
+            );
+          }
+        }
+
+        if (!message) {
+          setMessage("Clothing item updated successfully!");
+        }
+      } else {
+        const { error: insertError } = await supabase
+          .from("clothing_items")
+          .insert({
+            user_id: user.id,
+            name: name.trim(),
+            category,
+            color: color.trim() || null,
+            pattern: pattern.trim() || null,
+            notes: notes.trim() || null,
+            image_path: newImagePath,
+          });
+
+        if (insertError) throw insertError;
+
+        setMessage("Clothing item added successfully!");
+      }
+
+      setName("");
+      setCategory("tshirt");
+      setColor("");
+      setPattern("");
+      setNotes("");
+      setFile(null);
+      setEditingItem(null);
+
+      const fileInput = document.getElementById("clothing-image");
+      if (fileInput) fileInput.value = "";
+
+      await loadItems();
+    } catch (err) {
+      // Remove a newly uploaded image if saving its record failed.
+      if (newImagePath) {
+        const { error: cleanupError } = await supabase.storage
+          .from("wardrobe-images")
+          .remove([newImagePath]);
+
+        if (cleanupError) {
+          console.error("Image cleanup failed:", cleanupError);
+        }
+      }
+
+      setError(err.message);
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  function handleEdit(item) {
+    setEditingItem(item);
+
+    setName(item.name);
+    setCategory(item.category);
+    setColor(item.color || "");
+    setPattern(item.pattern || "");
+    setNotes(item.notes || "");
+    setFile(null);
+
+    setError("");
+    setMessage("");
+
+    const fileInput = document.getElementById("clothing-image");
+    if (fileInput) fileInput.value = "";
+
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
+  }
+
+  function cancelEdit() {
+    setEditingItem(null);
+    setName("");
+    setCategory("tshirt");
+    setColor("");
+    setPattern("");
+    setNotes("");
+    setFile(null);
+    setError("");
+    setMessage("");
+
+    const fileInput = document.getElementById("clothing-image");
+    if (fileInput) fileInput.value = "";
+  }
+
+  async function handleDelete(item) {
+    const confirmed = window.confirm(
+      `Delete "${item.name}" from your wardrobe?`
+    );
+
+    if (!confirmed) return;
+
+    setDeletingId(item.id);
+    setError("");
+    setMessage("");
+
+    try {
+      // Delete the database record first
+      const { error: deleteError } = await supabase
+        .from("clothing_items")
+        .delete()
+        .eq("id", item.id);
+
+      if (deleteError) throw deleteError;
+
+      // Then remove its stored image
+      if (item.image_path) {
+        const { error: imageDeleteError } = await supabase.storage
+          .from("wardrobe-images")
+          .remove([item.image_path]);
+
+        if (imageDeleteError) {
+          console.error("Image removal failed:", imageDeleteError);
+          setMessage(
+            "Item deleted, but its image could not be removed. It may need cleanup."
+          );
+        } else {
+          setMessage("Clothing item deleted successfully.");
+        }
+      } else {
+        setMessage("Clothing item deleted successfully.");
+      }
+
+      await loadItems();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
+  const filteredItems = items.filter((item) => {
+    const query = searchTerm.trim().toLowerCase();
+
+    const matchesSearch =
+      !query ||
+      item.name.toLowerCase().includes(query) ||
+      (item.color || "").toLowerCase().includes(query) ||
+      (item.pattern || "").toLowerCase().includes(query);
+
+    const matchesCategory =
+      categoryFilter === "all" ||
+      item.category === categoryFilter;
+
+    return matchesSearch && matchesCategory;
+  });
+
+  return (
+    <main className="wardrobe-page">
+      <header className="dashboard-header">
+        <div>
+          <div className="brand">ClosetAI</div>
+          <p>Your personal digital wardrobe</p>
+        </div>
+
+        <div className="account-info">
+          <span>{user.email}</span>
+          <button onClick={() => supabase.auth.signOut()}>
+            Logout
+          </button>
+        </div>
+      </header>
+
+      <section className="wardrobe-heading">
+        <div>
+          <p className="eyebrow">YOUR COLLECTION</p>
+          <h1>My Wardrobe</h1>
+          <p>Everything you own, organised in one place.</p>
+        </div>
+
+        <div className="item-count">
+          <strong>{items.length}</strong>
+          <span>Clothing items</span>
+        </div>
+      </section>
+
+      <section className="upload-section">
+        <h2>
+          {editingItem ? "Edit clothing item" : "Add a clothing item"}
+        </h2>
+
+        <p>
+          {editingItem
+            ? "Update the details or replace the clothing photo."
+            : "Upload a clear photo and add a few details."}
+        </p>
+
+        <form onSubmit={handleUpload} className="upload-form">
+          <div className="form-group">
+            <label>Item name *</label>
+            <input
+              type="text"
+              placeholder="e.g. Black oversized T-shirt"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="form-row">
+            <div className="form-group">
+              <label>Category *</label>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+              >
+                {categories.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="form-group">
+              <label>Main colour</label>
+              <input
+                type="text"
+                placeholder="e.g. Black"
+                value={color}
+                onChange={(e) => setColor(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="form-group">
+            <label>Pattern</label>
+            <input
+              type="text"
+              placeholder="e.g. Plain, striped, checked"
+              value={pattern}
+              onChange={(e) => setPattern(e.target.value)}
+            />
+          </div>
+
+          <div className="form-group">
+            <label>Notes</label>
+            <textarea
+              placeholder="Optional details..."
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              rows={3}
+            />
+          </div>
+
+          <div className="form-group">
+            <label>Clothing image *</label>
+            <input
+              id="clothing-image"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(e) => {
+                const chosen = e.target.files?.[0] || null;
+                setFile(chosen);
+                if (chosen && !editingItem) {
+                  handleAnalyzeImage(chosen);
+                }
+              }}
+              required={!editingItem}
+            />
+            <small>JPG, PNG or WebP. Maximum size: 5 MB.</small>
+          </div>
+
+          {file && (
+            <p className="selected-file">
+              Selected: {file.name}
+            </p>
+          )}
+
+          {error && <div className="error-message">{error}</div>}
+          {message && <div className="success-message">{message}</div>}
+
+          <button
+            type="submit"
+            className="primary-button"
+            disabled={uploading || analyzing}
+          >
+            {analyzing
+              ? "Analyzing image with AI..."
+              : uploading
+                ? "Please wait..."
+                : editingItem
+                  ? "Save changes"
+                  : "Add to my wardrobe"}
+          </button>
+
+          {editingItem && (
+            <button
+              type="button"
+              className="cancel-button"
+              onClick={cancelEdit}
+            >
+              Cancel editing
+            </button>
+          )}
+        </form>
+      </section>
+
+      <OutfitGenerator items={items} />
+
+      <section className="collection-section">
+        <div className="section-title">
+          <div>
+            <p className="eyebrow">YOUR CLOTHES</p>
+            <h2>Wardrobe collection</h2>
+          </div>
+        </div>
+
+        <div className="wardrobe-filters">
+          <input
+            type="search"
+            placeholder="Search by name, colour or pattern..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+
+          <select
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+          >
+            <option value="all">All categories</option>
+
+            {categories.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {loading ? (
+          <p className="empty-message">Loading your wardrobe...</p>
+        ) : items.length === 0 ? (
+          <div className="empty-state">
+            <div className="empty-symbol">✦</div>
+            <h3>Your wardrobe is empty</h3>
+            <p>Add your first clothing item using the form above.</p>
+          </div>
+        ) : filteredItems.length === 0 ? (
+          <div className="empty-state">
+            <h3>No matching clothes found</h3>
+            <p>Try changing your search or category filter.</p>
+          </div>
+        ) : (
+          <div className="clothing-grid">
+            {filteredItems.map((item) => (
+              <article className="clothing-card" key={item.id}>
+                {item.imageUrl ? (
+                  <img
+                    src={item.imageUrl}
+                    alt={item.name}
+                    className="clothing-image"
+                  />
+                ) : (
+                  <div className="image-placeholder">
+                    Image unavailable
+                  </div>
+                )}
+
+                <div className="clothing-details">
+                  <h3>{item.name}</h3>
+                  <span className="category-tag">
+                    {categories.find(
+                      (c) => c.value === item.category
+                    )?.label || item.category}
+                  </span>
+
+                  {item.color && <p>Colour: {item.color}</p>}
+                  {item.pattern && <p>Pattern: {item.pattern}</p>}
+                  {item.notes && <p>{item.notes}</p>}
+
+                  <button
+                    className="edit-button"
+                    onClick={() => handleEdit(item)}
+                  >
+                    Edit item
+                  </button>
+
+                  <button
+                    className="delete-button"
+                    onClick={() => handleDelete(item)}
+                    disabled={deletingId === item.id}
+                  >
+                    {deletingId === item.id ? "Deleting..." : "Delete item"}
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+    </main>
+  );
+}
+
+export default Wardrobe;
