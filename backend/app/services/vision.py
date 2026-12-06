@@ -1,4 +1,5 @@
 import base64
+import colorsys
 import io
 import json
 import os
@@ -32,23 +33,33 @@ PATTERN_PROMPTS = {
     "Denim": "a textured denim fabric garment",
 }
 
+# Expanded fashion color palette (RGB)
 COLOR_PALETTE = {
-    "Black": (25, 25, 25),
-    "White": (240, 240, 240),
-    "Grey": (128, 128, 128),
-    "Navy": (25, 42, 86),
-    "Blue": (52, 101, 164),
-    "Light Blue": (135, 185, 225),
-    "Red": (180, 35, 35),
-    "Maroon": (110, 25, 35),
-    "Green": (45, 115, 65),
-    "Olive": (105, 115, 65),
-    "Beige": (215, 200, 170),
-    "Brown": (120, 75, 45),
-    "Yellow": (225, 195, 55),
-    "Orange": (220, 115, 40),
-    "Pink": (225, 150, 175),
-    "Purple": (115, 65, 145),
+    "Black": (20, 20, 20),
+    "Charcoal": (58, 60, 64),
+    "Grey": (135, 138, 142),
+    "White": (242, 242, 242),
+    "Cream": (240, 232, 215),
+    "Beige": (212, 195, 165),
+    "Khaki": (180, 165, 125),
+    "Tan": (185, 140, 95),
+    "Brown": (110, 68, 40),
+    "Navy": (20, 35, 85),
+    "Blue": (45, 95, 175),
+    "Sky Blue": (135, 190, 235),
+    "Teal": (30, 125, 130),
+    "Green": (40, 120, 65),
+    "Olive": (100, 112, 60),
+    "Mint": (150, 215, 180),
+    "Red": (185, 35, 35),
+    "Burgundy": (110, 25, 45),
+    "Coral": (235, 115, 95),
+    "Orange": (225, 115, 35),
+    "Yellow": (230, 200, 55),
+    "Mustard": (195, 150, 40),
+    "Pink": (225, 145, 175),
+    "Lavender": (175, 150, 210),
+    "Purple": (110, 55, 145),
 }
 
 
@@ -92,18 +103,17 @@ class ClothingAnalyzer:
         best_idx = int(torch.argmax(probs).item())
         return labels[best_idx], round(float(probs[best_idx].item()), 3)
 
-    def _classify_with_groq(self, image: Image.Image) -> tuple[str, float, str, float]:
+    def _classify_with_groq(self, image: Image.Image) -> tuple[str, float, str, float, str | None]:
         from groq import Groq
 
         if self.groq_client is None:
-            # Automatically reads GROQ_API_KEY from environment variables
             self.groq_client = Groq(api_key=os.getenv("GROQ_API_KEY"))
 
         model_name = os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b")
         valid_categories = list(CATEGORY_PROMPTS.keys()) + ["other"]
         valid_patterns = list(PATTERN_PROMPTS.keys())
+        valid_colors = list(COLOR_PALETTE.keys())
 
-        # Resize copy to keep base64 payload small and fast
         resized = image.copy()
         resized.thumbnail((1024, 1024))
         buffer = io.BytesIO()
@@ -111,11 +121,12 @@ class ClothingAnalyzer:
         b64_image = base64.b64encode(buffer.getvalue()).decode("utf-8")
 
         prompt = (
-            "Classify the main clothing item in this image. "
+            "Analyze the main clothing garment in this image (ignore the background and lighting shadows). "
             f"Choose category strictly from: {valid_categories}. "
             f"Choose pattern strictly from: {valid_patterns}. "
+            f"Choose the true primary garment color strictly from: {valid_colors}. "
             'Return ONLY a JSON object: {"category": "...", "category_confidence": 0.95, '
-            '"pattern": "...", "pattern_confidence": 0.90}'
+            '"pattern": "...", "pattern_confidence": 0.90, "color": "..."}'
         )
 
         completion = self.groq_client.chat.completions.create(
@@ -136,6 +147,7 @@ class ClothingAnalyzer:
         )
 
         data = json.loads(completion.choices[0].message.content)
+
         category = data.get("category", "other")
         if category not in valid_categories:
             category = "other"
@@ -144,11 +156,16 @@ class ClothingAnalyzer:
         if pattern not in valid_patterns:
             pattern = "Plain"
 
+        ai_color = data.get("color")
+        if ai_color not in valid_colors:
+            ai_color = None
+
         return (
             category,
             round(float(data.get("category_confidence", 0.9)), 3),
             pattern,
             round(float(data.get("pattern_confidence", 0.9)), 3),
+            ai_color,
         )
 
     def _extract_dominant_color(self, image: Image.Image) -> str:
@@ -161,8 +178,20 @@ class ClothingAnalyzer:
         kmeans.fit(pixels)
 
         counts = np.bincount(kmeans.labels_)
-        dominant_rgb = kmeans.cluster_centers_[np.argmax(counts)]
+        r, g, b = kmeans.cluster_centers_[np.argmax(counts)]
 
+        # Use HSV to catch low-saturation neutrals before RGB matching (prevents Navy bias)
+        _, s, v = colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)
+        if s < 0.16:
+            if v < 0.18:
+                return "Black"
+            if v < 0.38:
+                return "Charcoal"
+            if v < 0.78:
+                return "Grey"
+            return "White"
+
+        dominant_rgb = np.array([r, g, b])
         best_color = "Black"
         min_dist = float("inf")
         for color_name, ref_rgb in COLOR_PALETTE.items():
@@ -175,16 +204,17 @@ class ClothingAnalyzer:
 
     def analyze(self, image_bytes: bytes) -> dict:
         image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
-        color = self._extract_dominant_color(image)
 
         if self.mode == "api":
-            category, category_conf, pattern, pattern_conf = self._classify_with_groq(image)
+            category, category_conf, pattern, pattern_conf, ai_color = self._classify_with_groq(image)
+            color = ai_color or self._extract_dominant_color(image)
         else:
             self._load_local_model()
             category, category_conf = self._classify_zero_shot(image, CATEGORY_PROMPTS)
             pattern, pattern_conf = self._classify_zero_shot(image, PATTERN_PROMPTS)
             if category_conf < 0.25:
                 category = "other"
+            color = self._extract_dominant_color(image)
 
         display_category = category.replace("tshirt", "T-Shirt").title()
         suggested_name = f"{color} {display_category}"
