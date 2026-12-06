@@ -108,7 +108,21 @@ function App() {
     <main className="app-container">
       <section className="auth-card">
         <div className="brand">ClosetAI</div>
-        <div className="welcome-icon">✦</div>
+        <div className="welcome-icon" aria-hidden="true">
+          <svg
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M12 7a2 2 0 1 0-2-2" />
+            <path d="M12 7v2l8.5 5.2a1.5 1.5 0 0 1-.8 2.8H4.3a1.5 1.5 0 0 1-.8-2.8L12 9" />
+          </svg>
+        </div>
 
         <h1>
           {isRegistering ? "Create your account" : "Welcome back"}
