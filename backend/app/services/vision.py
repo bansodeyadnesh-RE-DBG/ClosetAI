@@ -1,13 +1,12 @@
 import io
+import json
+import os
 import numpy as np
-import torch
 from PIL import Image
 from sklearn.cluster import KMeans
-from transformers import CLIPModel, CLIPProcessor
 
 MODEL_ID = "patrickjohncyh/fashion-clip"
 
-# Maps natural-language prompts directly to your Wardrobe.jsx category values
 CATEGORY_PROMPTS = {
     "tshirt": "a photo of a t-shirt",
     "shirt": "a photo of a button-down formal or casual shirt",
@@ -32,7 +31,6 @@ PATTERN_PROMPTS = {
     "Denim": "a textured denim fabric garment",
 }
 
-# Standard fashion color palette (RGB)
 COLOR_PALETTE = {
     "Black": (25, 25, 25),
     "White": (240, 240, 240),
@@ -55,18 +53,27 @@ COLOR_PALETTE = {
 
 class ClothingAnalyzer:
     def __init__(self):
-        self.device = "cuda" if torch.cuda.is_available() else "cpu"
+        # Defaults to "local" (FashionCLIP on RTX 3050). Set VISION_MODE=api on Render.
+        self.mode = os.getenv("VISION_MODE", "local").strip().lower()
+        self.device = None
         self.model = None
         self.processor = None
+        self.genai_client = None
 
-    def _load_model(self):
+    def _load_local_model(self):
         if self.model is None:
+            import torch
+            from transformers import CLIPModel, CLIPProcessor
+
+            self.device = "cuda" if torch.cuda.is_available() else "cpu"
             print(f"Loading {MODEL_ID} on {self.device}...")
             self.processor = CLIPProcessor.from_pretrained(MODEL_ID)
             self.model = CLIPModel.from_pretrained(MODEL_ID).to(self.device)
             self.model.eval()
 
     def _classify_zero_shot(self, image: Image.Image, prompt_map: dict[str, str]):
+        import torch
+
         labels = list(prompt_map.keys())
         texts = list(prompt_map.values())
 
@@ -84,22 +91,62 @@ class ClothingAnalyzer:
         best_idx = int(torch.argmax(probs).item())
         return labels[best_idx], round(float(probs[best_idx].item()), 3)
 
+    def _classify_with_gemini(self, image: Image.Image) -> tuple[str, float, str, float]:
+        from google import genai
+        from google.genai import types
+
+        if self.genai_client is None:
+            # Automatically reads GEMINI_API_KEY from environment variables
+            self.genai_client = genai.Client()
+
+        model_name = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+        valid_categories = list(CATEGORY_PROMPTS.keys()) + ["other"]
+        valid_patterns = list(PATTERN_PROMPTS.keys())
+
+        prompt = (
+            "Classify the main clothing item in this image. "
+            f"Choose category strictly from: {valid_categories}. "
+            f"Choose pattern strictly from: {valid_patterns}. "
+            'Return ONLY valid JSON: {"category": "...", "category_confidence": 0.95, '
+            '"pattern": "...", "pattern_confidence": 0.90}'
+        )
+
+        response = self.genai_client.models.generate_content(
+            model=model_name,
+            contents=[prompt, image],
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+            ),
+        )
+
+        data = json.loads(response.text)
+        category = data.get("category", "other")
+        if category not in valid_categories:
+            category = "other"
+
+        pattern = data.get("pattern", "Plain")
+        if pattern not in valid_patterns:
+            pattern = "Plain"
+
+        return (
+            category,
+            round(float(data.get("category_confidence", 0.9)), 3),
+            pattern,
+            round(float(data.get("pattern_confidence", 0.9)), 3),
+        )
+
     def _extract_dominant_color(self, image: Image.Image) -> str:
-        # Center-crop 50% of the image to focus on the garment and ignore background
         w, h = image.size
         crop_box = (int(w * 0.25), int(h * 0.25), int(w * 0.75), int(h * 0.75))
         cropped = image.crop(crop_box).resize((100, 100))
 
         pixels = np.array(cropped).reshape(-1, 3)
-
         kmeans = KMeans(n_clusters=3, n_init=5, random_state=42)
         kmeans.fit(pixels)
 
-        # Pick the cluster with the most pixels
         counts = np.bincount(kmeans.labels_)
         dominant_rgb = kmeans.cluster_centers_[np.argmax(counts)]
 
-        # Match to nearest named fashion color
         best_color = "Black"
         min_dist = float("inf")
         for color_name, ref_rgb in COLOR_PALETTE.items():
@@ -111,17 +158,17 @@ class ClothingAnalyzer:
         return best_color
 
     def analyze(self, image_bytes: bytes) -> dict:
-        self._load_model()
-
         image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
-
-        category, category_conf = self._classify_zero_shot(image, CATEGORY_PROMPTS)
-        pattern, pattern_conf = self._classify_zero_shot(image, PATTERN_PROMPTS)
         color = self._extract_dominant_color(image)
 
-        # Fallback to "other" if confidence is very low
-        if category_conf < 0.25:
-            category = "other"
+        if self.mode == "api":
+            category, category_conf, pattern, pattern_conf = self._classify_with_gemini(image)
+        else:
+            self._load_local_model()
+            category, category_conf = self._classify_zero_shot(image, CATEGORY_PROMPTS)
+            pattern, pattern_conf = self._classify_zero_shot(image, PATTERN_PROMPTS)
+            if category_conf < 0.25:
+                category = "other"
 
         display_category = category.replace("tshirt", "T-Shirt").title()
         suggested_name = f"{color} {display_category}"
@@ -136,5 +183,4 @@ class ClothingAnalyzer:
         }
 
 
-# Singleton instance so the model loads once and stays in VRAM
 analyzer = ClothingAnalyzer()
