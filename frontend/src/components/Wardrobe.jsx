@@ -117,6 +117,7 @@ function Wardrobe({ user }) {
       setCategory(data.category);
       setColor(data.color);
       setPattern(data.pattern);
+      if (!notes.trim() && data.notes) setNotes(data.notes);
 
       setMessage(
         `AI detected: ${data.color} ${data.pattern} ${data.category} (${Math.round(

@@ -103,7 +103,7 @@ class ClothingAnalyzer:
         best_idx = int(torch.argmax(probs).item())
         return labels[best_idx], round(float(probs[best_idx].item()), 3)
 
-    def _classify_with_groq(self, image: Image.Image) -> tuple[str, float, str, float, str | None]:
+    def _classify_with_groq(self, image: Image.Image) -> dict:
         from groq import Groq
 
         if self.groq_client is None:
@@ -111,8 +111,6 @@ class ClothingAnalyzer:
 
         model_name = os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b")
         valid_categories = list(CATEGORY_PROMPTS.keys()) + ["other"]
-        valid_patterns = list(PATTERN_PROMPTS.keys())
-        valid_colors = list(COLOR_PALETTE.keys())
 
         resized = image.copy()
         resized.thumbnail((1024, 1024))
@@ -121,12 +119,16 @@ class ClothingAnalyzer:
         b64_image = base64.b64encode(buffer.getvalue()).decode("utf-8")
 
         prompt = (
-            "Analyze the main clothing garment in this image (ignore the background and lighting shadows). "
-            f"Choose category strictly from: {valid_categories}. "
-            f"Choose pattern strictly from: {valid_patterns}. "
-            f"Choose the true primary garment color strictly from: {valid_colors}. "
-            'Return ONLY a JSON object: {"category": "...", "category_confidence": 0.95, '
-            '"pattern": "...", "pattern_confidence": 0.90, "color": "..."}'
+            "You are an expert fashion stylist cataloging a garment for a digital wardrobe. "
+            "Inspect the main clothing item carefully (ignore the floor/background and lighting shadows).\n"
+            f"- category: choose strictly from {valid_categories}.\n"
+            "- color: accurate primary color(s), e.g., 'Dusty Mauve & Sage Green', 'Black', 'Off-White'.\n"
+            "- pattern: specific pattern name, e.g., 'Plain', 'Geometric Patchwork', 'Striped', 'Checked', 'Floral', 'Abstract Print', 'Graphic', 'Denim'.\n"
+            "- suggested_name: concise, stylish 3-6 word item title (e.g., 'Mauve & Sage Geometric Shirt').\n"
+            "- notes: 1-2 short sentences describing secondary colors, collar/neckline, sleeve length, fit, and occasion suitability.\n"
+            'Return ONLY valid JSON: {"category": "...", "category_confidence": 0.95, '
+            '"color": "...", "pattern": "...", "pattern_confidence": 0.90, '
+            '"suggested_name": "...", "notes": "..."}'
         )
 
         completion = self.groq_client.chat.completions.create(
@@ -152,21 +154,15 @@ class ClothingAnalyzer:
         if category not in valid_categories:
             category = "other"
 
-        pattern = data.get("pattern", "Plain")
-        if pattern not in valid_patterns:
-            pattern = "Plain"
-
-        ai_color = data.get("color")
-        if ai_color not in valid_colors:
-            ai_color = None
-
-        return (
-            category,
-            round(float(data.get("category_confidence", 0.9)), 3),
-            pattern,
-            round(float(data.get("pattern_confidence", 0.9)), 3),
-            ai_color,
-        )
+        return {
+            "category": category,
+            "category_confidence": round(float(data.get("category_confidence", 0.9)), 3),
+            "color": (data.get("color") or "").strip(),
+            "pattern": (data.get("pattern") or "Plain").strip(),
+            "pattern_confidence": round(float(data.get("pattern_confidence", 0.9)), 3),
+            "suggested_name": (data.get("suggested_name") or "").strip(),
+            "notes": (data.get("notes") or "").strip(),
+        }
 
     def _extract_dominant_color(self, image: Image.Image) -> str:
         w, h = image.size
@@ -206,26 +202,38 @@ class ClothingAnalyzer:
         image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
 
         if self.mode == "api":
-            category, category_conf, pattern, pattern_conf, ai_color = self._classify_with_groq(image)
-            color = ai_color or self._extract_dominant_color(image)
-        else:
-            self._load_local_model()
-            category, category_conf = self._classify_zero_shot(image, CATEGORY_PROMPTS)
-            pattern, pattern_conf = self._classify_zero_shot(image, PATTERN_PROMPTS)
-            if category_conf < 0.25:
-                category = "other"
-            color = self._extract_dominant_color(image)
+            res = self._classify_with_groq(image)
+            color = res["color"] or self._extract_dominant_color(image)
+            display_category = res["category"].replace("tshirt", "T-Shirt").title()
+            suggested_name = res["suggested_name"] or f"{color} {display_category}"
+
+            return {
+                "suggested_name": suggested_name,
+                "category": res["category"],
+                "category_confidence": res["category_confidence"],
+                "color": color,
+                "pattern": res["pattern"],
+                "pattern_confidence": res["pattern_confidence"],
+                "notes": res["notes"],
+            }
+
+        # Local GPU mode (FashionCLIP + K-Means)
+        self._load_local_model()
+        category, category_conf = self._classify_zero_shot(image, CATEGORY_PROMPTS)
+        pattern, pattern_conf = self._classify_zero_shot(image, PATTERN_PROMPTS)
+        if category_conf < 0.25:
+            category = "other"
+        color = self._extract_dominant_color(image)
 
         display_category = category.replace("tshirt", "T-Shirt").title()
-        suggested_name = f"{color} {display_category}"
-
         return {
-            "suggested_name": suggested_name,
+            "suggested_name": f"{color} {display_category}",
             "category": category,
             "category_confidence": category_conf,
             "color": color,
             "pattern": pattern,
             "pattern_confidence": pattern_conf,
+            "notes": "",
         }
 
 
