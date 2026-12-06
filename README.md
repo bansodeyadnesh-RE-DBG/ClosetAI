@@ -1,4 +1,4 @@
-# ClosetAI ✦
+# ClosetAI 
 
 An AI-powered digital wardrobe and outfit recommendation web application. Upload photos of your clothes to automatically detect garment categories, patterns, and dominant colors, manage your collection securely in the cloud, and generate scored outfit combinations tailored to the occasion and weather.
 
