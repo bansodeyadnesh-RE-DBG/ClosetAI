@@ -1,3 +1,4 @@
+import base64
 import io
 import json
 import os
@@ -58,7 +59,7 @@ class ClothingAnalyzer:
         self.device = None
         self.model = None
         self.processor = None
-        self.genai_client = None
+        self.groq_client = None
 
     def _load_local_model(self):
         if self.model is None:
@@ -91,35 +92,50 @@ class ClothingAnalyzer:
         best_idx = int(torch.argmax(probs).item())
         return labels[best_idx], round(float(probs[best_idx].item()), 3)
 
-    def _classify_with_gemini(self, image: Image.Image) -> tuple[str, float, str, float]:
-        from google import genai
-        from google.genai import types
+    def _classify_with_groq(self, image: Image.Image) -> tuple[str, float, str, float]:
+        from groq import Groq
 
-        if self.genai_client is None:
-            # Automatically reads GEMINI_API_KEY from environment variables
-            self.genai_client = genai.Client()
+        if self.groq_client is None:
+            # Automatically reads GROQ_API_KEY from environment variables
+            self.groq_client = Groq(api_key=os.getenv("GROQ_API_KEY"))
 
-        model_name = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+        model_name = os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b")
         valid_categories = list(CATEGORY_PROMPTS.keys()) + ["other"]
         valid_patterns = list(PATTERN_PROMPTS.keys())
+
+        # Resize copy to keep base64 payload small and fast
+        resized = image.copy()
+        resized.thumbnail((1024, 1024))
+        buffer = io.BytesIO()
+        resized.save(buffer, format="JPEG", quality=85)
+        b64_image = base64.b64encode(buffer.getvalue()).decode("utf-8")
 
         prompt = (
             "Classify the main clothing item in this image. "
             f"Choose category strictly from: {valid_categories}. "
             f"Choose pattern strictly from: {valid_patterns}. "
-            'Return ONLY valid JSON: {"category": "...", "category_confidence": 0.95, '
+            'Return ONLY a JSON object: {"category": "...", "category_confidence": 0.95, '
             '"pattern": "...", "pattern_confidence": 0.90}'
         )
 
-        response = self.genai_client.models.generate_content(
+        completion = self.groq_client.chat.completions.create(
             model=model_name,
-            contents=[prompt, image],
-            config=types.GenerateContentConfig(
-                response_mime_type="application/json",
-            ),
+            messages=[
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": prompt},
+                        {
+                            "type": "image_url",
+                            "image_url": {"url": f"data:image/jpeg;base64,{b64_image}"},
+                        },
+                    ],
+                }
+            ],
+            response_format={"type": "json_object"},
         )
 
-        data = json.loads(response.text)
+        data = json.loads(completion.choices[0].message.content)
         category = data.get("category", "other")
         if category not in valid_categories:
             category = "other"
@@ -162,7 +178,7 @@ class ClothingAnalyzer:
         color = self._extract_dominant_color(image)
 
         if self.mode == "api":
-            category, category_conf, pattern, pattern_conf = self._classify_with_gemini(image)
+            category, category_conf, pattern, pattern_conf = self._classify_with_groq(image)
         else:
             self._load_local_model()
             category, category_conf = self._classify_zero_shot(image, CATEGORY_PROMPTS)

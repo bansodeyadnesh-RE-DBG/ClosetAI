@@ -5,4 +5,4 @@ pydantic
 pillow
 numpy
 scikit-learn
-google-genai
+groq
