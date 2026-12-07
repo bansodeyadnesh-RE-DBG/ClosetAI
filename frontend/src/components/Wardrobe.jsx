@@ -7,6 +7,7 @@ import ProfileTab from "./ProfileTab";
 import InboxDrawer from "./InboxDrawer";
 import CameraModal from "./CameraModal";
 import { fetchLiveWeather } from "../lib/getWeather";
+import { useSwipeTabs } from "../hooks/useSwipeTabs";
 
 const categories = [
   { value: "tshirt", label: "T-Shirt" },
@@ -27,6 +28,7 @@ const categories = [
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 const MAX_RAW_SIZE_MB = 10;
 const MAX_RAW_SIZE_BYTES = MAX_RAW_SIZE_MB * 1024 * 1024;
+const DOCK_TABS = ["add", "wardrobe", "profile"];
 
 function Wardrobe({ user }) {
   const [items, setItems] = useState([]);
@@ -38,6 +40,15 @@ function Wardrobe({ user }) {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isInboxOpen, setIsInboxOpen] = useState(false);
   const [isCameraOpen, setIsCameraOpen] = useState(false);
+  const { swipeHandlers, swipeStyle } = useSwipeTabs({
+    tabs: DOCK_TABS,
+    activeTab,
+    onChangeTab: (nextTab) => {
+      setActiveTab(nextTab);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    },
+    disabled: isInboxOpen || isCameraOpen,
+  });
   const [hasUnread, setHasUnread] = useState(false);
   const isInboxOpenRef = useRef(isInboxOpen);
   const [pendingShare, setPendingShare] = useState(null);
@@ -509,6 +520,11 @@ function Wardrobe({ user }) {
 
   return (
     <main className="wardrobe-page">
+      <div
+        className="wardrobe-swipe-container"
+        {...swipeHandlers}
+        style={swipeStyle}
+      >
       <header className="top-bar-minimal">
         <div className="top-bar-left">
           <button
@@ -914,6 +930,7 @@ function Wardrobe({ user }) {
           onAvatarChange={setAvatarUrl}
         />
       )}
+      </div>
 
       <CameraModal
         isOpen={isCameraOpen}

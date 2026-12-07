@@ -3715,3 +3715,11 @@ html[data-theme="dark"] .logout-button-full {
   opacity: 0.4;
   cursor: not-allowed;
 }
+
+/* ==================== MOBILE SWIPE NAVIGATION ==================== */
+
+.wardrobe-swipe-container {
+  will-change: transform;
+  touch-action: pan-y;
+  overflow-x: clip;
+}
