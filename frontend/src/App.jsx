@@ -18,6 +18,13 @@ function App() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
+    const apiUrl = import.meta.env.VITE_API_URL;
+    if (!apiUrl) return;
+
+    fetch(`${apiUrl}/health`).catch(() => {});
+  }, []);
+
+  useEffect(() => {
     let mounted = true;
 
     supabase.auth.getSession().then(({ data, error }) => {
