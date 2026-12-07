@@ -5,6 +5,7 @@ import OutfitGenerator from "./OutfitGenerator";
 import BottomNav from "./BottomNav";
 import ProfileTab from "./ProfileTab";
 import InboxDrawer from "./InboxDrawer";
+import CameraModal from "./CameraModal";
 import { fetchLiveWeather } from "../lib/getWeather";
 
 const categories = [
@@ -36,6 +37,7 @@ function Wardrobe({ user }) {
   const [expandedCardId, setExpandedCardId] = useState(null);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isInboxOpen, setIsInboxOpen] = useState(false);
+  const [isCameraOpen, setIsCameraOpen] = useState(false);
   const [hasUnread, setHasUnread] = useState(false);
   const isInboxOpenRef = useRef(isInboxOpen);
   const [pendingShare, setPendingShare] = useState(null);
@@ -223,8 +225,7 @@ function Wardrobe({ user }) {
     }
   }
 
-  async function handleFileChange(event) {
-    const rawFile = event.target.files?.[0] || null;
+  async function processSelectedFile(rawFile) {
     if (!rawFile) {
       setFile(null);
       return;
@@ -256,6 +257,10 @@ function Wardrobe({ user }) {
         await handleAnalyzeImage(rawFile);
       }
     }
+  }
+
+  async function handleFileChange(event) {
+    await processSelectedFile(event.target.files?.[0] || null);
   }
 
   async function handleUpload(event) {
@@ -690,13 +695,22 @@ function Wardrobe({ user }) {
 
             <div className="form-group">
               <label>Clothing image *</label>
-              <input
-                id="clothing-image"
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={handleFileChange}
-                required={!editingItem}
-              />
+              <div className="image-input-row">
+                <input
+                  id="clothing-image"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handleFileChange}
+                  required={!editingItem && !file}
+                />
+                <button
+                  type="button"
+                  className="take-photo-btn"
+                  onClick={() => setIsCameraOpen(true)}
+                >
+                  📷 Take Photo
+                </button>
+              </div>
               <small>
                 JPG, PNG or WebP. Maximum size: 10 MB (auto-compressed).
               </small>
@@ -900,6 +914,12 @@ function Wardrobe({ user }) {
           onAvatarChange={setAvatarUrl}
         />
       )}
+
+      <CameraModal
+        isOpen={isCameraOpen}
+        onClose={() => setIsCameraOpen(false)}
+        onCapture={processSelectedFile}
+      />
 
       <InboxDrawer
         isOpen={isInboxOpen}
