@@ -2097,3 +2097,139 @@ html[data-theme="dark"] .logout-button-full {
   line-height: 1.65;
   color: var(--text-muted, #6b7280);
 }
+
+/* ==================== INLINE USERNAME RENAME ==================== */
+
+.profile-identity {
+  flex: 1;
+  min-width: 0;
+}
+
+.profile-name-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.rename-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px !important;
+  border-radius: 999px;
+  border: 1px solid var(--border, #d5d2c8) !important;
+  background: var(--surface-subtle, #f3f2ee) !important;
+  color: var(--text-muted, #6b7280) !important;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rename-btn:hover {
+  color: var(--text, #1c1f1a) !important;
+  border-color: #6c7a62 !important;
+}
+
+.rename-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.rename-form input {
+  padding: 8px 12px;
+  font-size: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border, #d5d2c8);
+  background: var(--surface-subtle, #f9f8f5);
+  color: var(--text, #1c1f1a);
+}
+
+.rename-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.rename-save-btn,
+.rename-cancel-btn {
+  padding: 6px 14px !important;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rename-save-btn {
+  background: #1f2922 !important;
+  color: #ffffff !important;
+  border: 1px solid #1f2922 !important;
+}
+
+.rename-cancel-btn {
+  background: transparent !important;
+  color: var(--text-muted, #6b7280) !important;
+  border: 1px solid var(--border, #d5d2c8) !important;
+}
+
+.rename-error {
+  font-size: 12px;
+  color: #ef4444;
+}
+
+/* ==================== MOBILE 3-COLUMN WARDROBE GRID ==================== */
+
+@media (max-width: 680px) {
+  .clothing-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .clothing-card {
+    border-radius: 12px;
+  }
+
+  .clothing-image,
+  .image-placeholder {
+    height: auto;
+    aspect-ratio: 4 / 5;
+  }
+
+  .clothing-details {
+    padding: 8px;
+  }
+
+  .clothing-details h3 {
+    font-size: 11.5px;
+    line-height: 1.25;
+    margin: 0 0 5px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .category-tag {
+    font-size: 9px;
+    padding: 2px 6px;
+    margin-bottom: 6px;
+  }
+
+  /* Hide verbose colour/pattern/notes text on 3-col mobile so cards stay compact */
+  .clothing-details p {
+    display: none;
+  }
+
+  .edit-button,
+  .delete-button {
+    padding: 5px 4px;
+    font-size: 10.5px;
+    border-radius: 6px;
+  }
+
+  .delete-button {
+    margin-top: 4px;
+  }
+}
