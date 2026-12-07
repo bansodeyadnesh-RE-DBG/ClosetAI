@@ -28,8 +28,58 @@ function OutfitGenerator({
       return [];
     }
   });
+  const [showManualBuilder, setShowManualBuilder] = useState(false);
+  const [manualTitle, setManualTitle] = useState("");
+  const [manualSelectedIds, setManualSelectedIds] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  const persistOutfits = (nextOutfits) => {
+    setOutfits(nextOutfits);
+    if (!outfitStorageKey) return;
+
+    if (nextOutfits.length === 0) {
+      localStorage.removeItem(outfitStorageKey);
+    } else {
+      localStorage.setItem(
+        outfitStorageKey,
+        JSON.stringify({
+          outfits: nextOutfits,
+          expiresAt: Date.now() + OUTFIT_TTL_MS,
+        })
+      );
+    }
+  };
+
+  const toggleManualItem = (id) => {
+    setManualSelectedIds((previousIds) => {
+      if (previousIds.includes(id)) {
+        return previousIds.filter((itemId) => itemId !== id);
+      }
+      if (previousIds.length >= 6) return previousIds;
+      return [...previousIds, id];
+    });
+  };
+
+  const handleSaveManualOutfit = () => {
+    if (manualSelectedIds.length === 0) return;
+
+    const chosenItems = items.filter((item) =>
+      manualSelectedIds.includes(item.id)
+    );
+    const newManualOutfit = {
+      id: `manual-${Date.now()}`,
+      isManual: true,
+      title: manualTitle.trim() || "Custom Outfit",
+      items: chosenItems,
+      reasons: ["Manually styled from your wardrobe."],
+    };
+
+    persistOutfits([newManualOutfit, ...outfits]);
+    setManualTitle("");
+    setManualSelectedIds([]);
+    setShowManualBuilder(false);
+  };
 
   useEffect(() => {
     if (!outfitStorageKey || outfits.length === 0) return;
@@ -65,7 +115,6 @@ function OutfitGenerator({
     event.preventDefault();
     setLoading(true);
     setError("");
-    setOutfits([]);
 
     try {
       const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:8000";
@@ -92,17 +141,10 @@ function OutfitGenerator({
         throw new Error(data.detail || "Could not generate outfits.");
       }
 
-      const generated = data.outfits || [];
-      setOutfits(generated);
-      if (outfitStorageKey) {
-        localStorage.setItem(
-          outfitStorageKey,
-          JSON.stringify({
-            outfits: generated,
-            expiresAt: Date.now() + OUTFIT_TTL_MS,
-          })
-        );
-      }
+      persistOutfits([
+        ...outfits.filter((outfit) => outfit.isManual),
+        ...(data.outfits || []),
+      ]);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -158,10 +200,76 @@ function OutfitGenerator({
           )}
         </div>
 
-        <button type="submit" className="primary-button" disabled={loading}>
-          {loading ? "Styling..." : "Generate Outfits"}
-        </button>
+        <div className="outfit-control-actions">
+          <button type="submit" className="primary-button" disabled={loading}>
+            {loading ? "Styling..." : "Generate Outfits"}
+          </button>
+          <button
+            type="button"
+            className={`manual-outfit-trigger ${showManualBuilder ? "active" : ""}`}
+            onClick={() => setShowManualBuilder((previous) => !previous)}
+            disabled={items.length === 0}
+          >
+            {showManualBuilder ? "Close Builder" : "+ Build Outfit"}
+          </button>
+        </div>
       </form>
+
+      {showManualBuilder && (
+        <div className="manual-builder-panel">
+          <div className="manual-builder-top">
+            <input
+              type="text"
+              className="manual-title-input"
+              placeholder="Outfit name (optional, e.g. College Fit)"
+              value={manualTitle}
+              onChange={(event) => setManualTitle(event.target.value)}
+              maxLength={40}
+            />
+            <div className="manual-builder-actions">
+              <span className="manual-count">
+                {manualSelectedIds.length}/6 selected
+              </span>
+              <button
+                type="button"
+                className="manual-save-btn"
+                onClick={handleSaveManualOutfit}
+                disabled={manualSelectedIds.length === 0}
+              >
+                Save Outfit
+              </button>
+            </div>
+          </div>
+          <div className="manual-picker-grid">
+            {items.map((item) => {
+              const isSelected = manualSelectedIds.includes(item.id);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`manual-picker-card ${isSelected ? "selected" : ""}`}
+                  onClick={() => toggleManualItem(item.id)}
+                >
+                  {(item.image_url || item.imageUrl) && (
+                    <img
+                      src={item.image_url || item.imageUrl}
+                      alt={item.name}
+                      loading="lazy"
+                    />
+                  )}
+                  <div className="manual-picker-meta">
+                    <strong>{item.name}</strong>
+                    <span>{item.color || item.category}</span>
+                  </div>
+                  {isSelected && (
+                    <span className="manual-check-badge">✓</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {error && <div className="error-message">{error}</div>}
 
@@ -169,9 +277,13 @@ function OutfitGenerator({
         {outfits.map((outfit, index) => (
           <article className="outfit-card" key={index}>
             <div className="outfit-card-header">
-              <h3>Outfit #{index + 1}</h3>
+              <h3>{outfit.isManual ? outfit.title : `Outfit #${index + 1}`}</h3>
               <div className="outfit-card-actions">
-                <span className="match-badge">{outfit.score}% match</span>
+                <span
+                  className={`match-badge ${outfit.isManual ? "custom-badge" : ""}`}
+                >
+                  {outfit.isManual ? "Custom" : `${outfit.score}% match`}
+                </span>
                 <button
                   type="button"
                   className="share-outfit-btn"

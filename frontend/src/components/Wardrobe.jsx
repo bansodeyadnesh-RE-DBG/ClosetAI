@@ -872,9 +872,14 @@ function Wardrobe({ user }) {
                 loadingWeather={loadingWeather}
                 onLoadWeather={handleLoadWeather}
                 onShareOutfit={(outfit, index) => {
+                  const title = outfit.isManual
+                    ? outfit.title
+                    : `Outfit #${index + 1}`;
                   setPendingShare({
-                    title: `Outfit #${index + 1}`,
-                    caption: `Fit Check — Outfit #${index + 1} (${outfit.score}% match). Thoughts?`,
+                    title,
+                    caption: outfit.isManual
+                      ? `Fit Check — ${title}. Thoughts?`
+                      : `Fit Check — ${title} (${outfit.score}% match). Thoughts?`,
                     items: outfit.items,
                   });
                   setIsInboxOpen(true);
