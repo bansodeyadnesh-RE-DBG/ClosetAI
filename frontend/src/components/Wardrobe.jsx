@@ -28,6 +28,7 @@ const MAX_RAW_SIZE_BYTES = MAX_RAW_SIZE_MB * 1024 * 1024;
 function Wardrobe({ user }) {
   const [items, setItems] = useState([]);
   const [activeTab, setActiveTab] = useState("wardrobe");
+  const [expandedCardId, setExpandedCardId] = useState(null);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [theme, setTheme] = useState(
     () => localStorage.getItem("closetai-theme") || "dark"
@@ -54,6 +55,19 @@ function Wardrobe({ user }) {
     document.documentElement.setAttribute("data-theme", theme);
     localStorage.setItem("closetai-theme", theme);
   }, [theme]);
+
+  useEffect(() => {
+    if (!expandedCardId) return;
+
+    const handleOutsideClick = (event) => {
+      if (!event.target.closest(".clothing-card")) {
+        setExpandedCardId(null);
+      }
+    };
+
+    document.addEventListener("click", handleOutsideClick);
+    return () => document.removeEventListener("click", handleOutsideClick);
+  }, [expandedCardId]);
 
   function toggleTheme() {
     setTheme((previousTheme) =>
@@ -693,7 +707,18 @@ function Wardrobe({ user }) {
                 ) : (
                   <div className="clothing-grid">
                     {filteredItems.map((item) => (
-                      <article className="clothing-card" key={item.id}>
+                      <article
+                        key={item.id}
+                        className={`clothing-card ${
+                          expandedCardId === item.id ? "is-expanded" : ""
+                        }`}
+                        onClick={(event) => {
+                          if (event.target.closest("button")) return;
+                          setExpandedCardId((previousId) =>
+                            previousId === item.id ? null : item.id
+                          );
+                        }}
+                      >
                         {item.imageUrl ? (
                           <img
                             src={item.imageUrl}

@@ -2233,3 +2233,92 @@ html[data-theme="dark"] .logout-button-full {
     margin-top: 4px;
   }
 }
+
+@media (max-width: 680px) {
+  .clothing-card.is-expanded .clothing-details p {
+    display: block;
+  }
+}
+
+/* ==================== HOVER (DESKTOP) & TAP (MOBILE) EXPAND ==================== */
+
+/* Prevent neighboring cards in the same row from stretching when one expands */
+.clothing-grid {
+  align-items: start;
+}
+
+/* Desktop (mouse/trackpad only): expand card & reveal full description on hover */
+@media (hover: hover) and (pointer: fine) {
+  .clothing-card {
+    transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+  }
+
+  .clothing-card:hover {
+    transform: translateY(-4px) scale(1.02);
+    z-index: 10;
+    border-color: #6c7a62;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.28);
+  }
+
+  .clothing-card:hover .clothing-details p:last-of-type {
+    display: block;
+    -webkit-line-clamp: unset;
+    line-clamp: unset;
+    overflow: visible;
+  }
+}
+
+/* Mobile (touch): tap a compact 3-col card to expand it full-width & read full details */
+@media (max-width: 680px) {
+  .clothing-card {
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .clothing-card.is-expanded {
+    grid-column: 1 / -1;
+    border-color: #6c7a62;
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.35);
+  }
+
+  .clothing-card.is-expanded .clothing-image,
+  .clothing-card.is-expanded .image-placeholder {
+    aspect-ratio: 4 / 3;
+    max-height: 260px;
+  }
+
+  .clothing-card.is-expanded .clothing-details {
+    padding: 16px;
+  }
+
+  .clothing-card.is-expanded .clothing-details h3 {
+    font-size: 16px;
+    -webkit-line-clamp: unset;
+    line-clamp: unset;
+  }
+
+  .clothing-card.is-expanded .category-tag {
+    font-size: 11px;
+    padding: 4px 10px;
+    margin-bottom: 10px;
+  }
+
+  .clothing-card.is-expanded .clothing-details p {
+    display: block;
+    font-size: 13px;
+    -webkit-line-clamp: unset;
+    line-clamp: unset;
+    overflow: visible;
+  }
+
+  .clothing-card.is-expanded .edit-button,
+  .clothing-card.is-expanded .delete-button {
+    padding: 9px 12px;
+    font-size: 12.5px;
+    border-radius: 9px;
+  }
+
+  .clothing-card.is-expanded .delete-button {
+    margin-top: 8px;
+  }
+}
