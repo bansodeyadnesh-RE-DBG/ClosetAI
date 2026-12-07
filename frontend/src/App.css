@@ -2003,3 +2003,97 @@ html[data-theme="dark"] .logout-button-full {
     padding: 8px 18px;
   }
 }
+
+/* ==================== ABOUT SECTION (PROFILE) ==================== */
+
+.about-card {
+  padding: 18px 24px;
+}
+
+.about-trigger {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: transparent !important;
+  border: none !important;
+  padding: 2px 0 !important;
+  color: var(--text, #1c1f1a) !important;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: none !important;
+}
+
+.about-trigger:hover {
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+.about-chevron {
+  color: var(--text-muted, #6b7280);
+  transition: transform 0.2s ease;
+}
+
+.about-chevron.open {
+  transform: rotate(180deg);
+}
+
+.about-content {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border, #e8e5dd);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.about-dev-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.about-label {
+  display: block;
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted, #6b7280);
+  margin-bottom: 2px;
+}
+
+.about-dev-name {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text, #1c1f1a);
+}
+
+.github-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--surface-subtle, #f3f2ee);
+  border: 1px solid var(--border, #d5d2c8);
+  color: var(--text, #1c1f1a);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+  transition: transform 0.18s ease, border-color 0.18s ease;
+}
+
+.github-link-btn:hover {
+  transform: translateY(-1px);
+  border-color: #6c7a62;
+}
+
+.about-brief {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--text-muted, #6b7280);
+}
