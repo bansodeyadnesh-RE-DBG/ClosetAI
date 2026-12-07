@@ -81,6 +81,10 @@ function OutfitGenerator({
     setShowManualBuilder(false);
   };
 
+  const handleDeleteManualOutfit = (outfitId) => {
+    persistOutfits(outfits.filter((outfit) => outfit.id !== outfitId));
+  };
+
   useEffect(() => {
     if (!outfitStorageKey || outfits.length === 0) return;
 
@@ -112,7 +116,7 @@ function OutfitGenerator({
   }, [outfits, outfitStorageKey]);
 
   async function handleGenerate(event) {
-    event.preventDefault();
+    event?.preventDefault();
     setLoading(true);
     setError("");
 
@@ -273,6 +277,20 @@ function OutfitGenerator({
 
       {error && <div className="error-message">{error}</div>}
 
+      {outfits.some((outfit) => !outfit.isManual) && (
+        <div className="outfits-toolbar">
+          <span className="outfits-toolbar-label">Generated Outfits</span>
+          <button
+            type="button"
+            className="regenerate-outfits-btn"
+            onClick={() => handleGenerate()}
+            disabled={loading}
+          >
+            {loading ? "Regenerating..." : "↻ Regenerate Outfits"}
+          </button>
+        </div>
+      )}
+
       <div className="outfit-results">
         {outfits.map((outfit, index) => (
           <article className="outfit-card" key={index}>
@@ -291,6 +309,17 @@ function OutfitGenerator({
                 >
                   Share to Chat
                 </button>
+                {outfit.isManual && (
+                  <button
+                    type="button"
+                    className="delete-outfit-btn"
+                    onClick={() => handleDeleteManualOutfit(outfit.id)}
+                    title="Delete custom outfit"
+                    aria-label="Delete custom outfit"
+                  >
+                    Delete
+                  </button>
+                )}
               </div>
             </div>
 
