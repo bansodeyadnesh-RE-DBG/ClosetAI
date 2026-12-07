@@ -1,8 +1,8 @@
 import { useState } from "react";
 
-function OutfitGenerator({ items }) {
+function OutfitGenerator({ items, weather, loadingWeather, onLoadWeather }) {
   const [occasion, setOccasion] = useState("casual");
-  const [weather, setWeather] = useState("mild");
+  const [weatherPreference, setWeatherPreference] = useState("mild");
   const [outfits, setOutfits] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -28,7 +28,7 @@ function OutfitGenerator({ items }) {
             imageUrl,
           })),
           occasion,
-          weather,
+          weather: weather?.summary || weatherPreference,
           limit: 3,
         }),
       });
@@ -66,11 +66,32 @@ function OutfitGenerator({ items }) {
 
         <div className="form-group">
           <label>Weather</label>
-          <select value={weather} onChange={(e) => setWeather(e.target.value)}>
+          <select
+            value={weatherPreference}
+            onChange={(e) => setWeatherPreference(e.target.value)}
+          >
             <option value="hot">Hot</option>
             <option value="mild">Mild</option>
             <option value="cold">Cold</option>
           </select>
+        </div>
+
+        <div className="weather-context-bar">
+          {weather ? (
+            <span className="weather-pill" title={weather.summary}>
+              {weather.icon} {weather.temp}°C · {weather.label}
+              {weather.humidity >= 70 ? ` · ${weather.humidity}% humidity` : ""}
+            </span>
+          ) : (
+            <button
+              type="button"
+              className="weather-enable-btn"
+              onClick={onLoadWeather}
+              disabled={loadingWeather}
+            >
+              {loadingWeather ? "Detecting weather..." : "📍 Use live weather"}
+            </button>
+          )}
         </div>
 
         <button type="submit" className="primary-button" disabled={loading}>

@@ -1,10 +1,11 @@
 import { compressImage } from '../lib/compressImage';
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
 import OutfitGenerator from "./OutfitGenerator";
 import BottomNav from "./BottomNav";
 import ProfileTab from "./ProfileTab";
 import InboxDrawer from "./InboxDrawer";
+import { fetchLiveWeather } from "../lib/getWeather";
 
 const categories = [
   { value: "tshirt", label: "T-Shirt" },
@@ -35,6 +36,9 @@ function Wardrobe({ user }) {
   const [expandedCardId, setExpandedCardId] = useState(null);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isInboxOpen, setIsInboxOpen] = useState(false);
+  const [hasUnread, setHasUnread] = useState(false);
+  const isInboxOpenRef = useRef(isInboxOpen);
+  const [pendingShareItem, setPendingShareItem] = useState(null);
   const [theme, setTheme] = useState(
     () => localStorage.getItem("closetai-theme") || "dark"
   );
@@ -55,6 +59,55 @@ function Wardrobe({ user }) {
 
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [weather, setWeather] = useState(null);
+  const [loadingWeather, setLoadingWeather] = useState(false);
+
+  const handleLoadWeather = useCallback(async () => {
+    setLoadingWeather(true);
+    try {
+      const data = await fetchLiveWeather();
+      setWeather(data);
+    } finally {
+      setLoadingWeather(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void handleLoadWeather();
+  }, [handleLoadWeather]);
+
+  useEffect(() => {
+    isInboxOpenRef.current = isInboxOpen;
+    if (isInboxOpen) setHasUnread(false);
+  }, [isInboxOpen]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+
+    const channel = supabase
+      .channel(`inbox-unread:${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "messages",
+        },
+        (payload) => {
+          if (
+            payload.new.sender_id !== user.id &&
+            !isInboxOpenRef.current
+          ) {
+            setHasUnread(true);
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [user?.id]);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -457,7 +510,9 @@ function Wardrobe({ user }) {
             type="button"
             className="inbox-trigger-btn"
             onClick={() => setIsInboxOpen(true)}
-            aria-label="Open inbox"
+            aria-label={
+              hasUnread ? "Open inbox (new messages)" : "Open inbox"
+            }
             title="Inbox & Friends"
           >
             <svg
@@ -472,6 +527,9 @@ function Wardrobe({ user }) {
             >
               <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
             </svg>
+            {hasUnread && (
+              <span className="inbox-unread-dot" aria-hidden="true" />
+            )}
           </button>
           <h1>
             {activeTab === "wardrobe" && "My Wardrobe"}
@@ -769,6 +827,17 @@ function Wardrobe({ user }) {
                           {item.notes && <p>{item.notes}</p>}
 
                           <button
+                            type="button"
+                            className="share-button"
+                            onClick={() => {
+                              setPendingShareItem(item);
+                              setIsInboxOpen(true);
+                            }}
+                          >
+                            Share to Chat
+                          </button>
+
+                          <button
                             className="edit-button"
                             onClick={() => handleEdit(item)}
                           >
@@ -791,7 +860,12 @@ function Wardrobe({ user }) {
                 )}
               </section>
 
-              <OutfitGenerator items={items} />
+              <OutfitGenerator
+                items={items}
+                weather={weather}
+                loadingWeather={loadingWeather}
+                onLoadWeather={handleLoadWeather}
+              />
             </>
           )}
         </>
@@ -812,6 +886,9 @@ function Wardrobe({ user }) {
         isOpen={isInboxOpen}
         onClose={() => setIsInboxOpen(false)}
         user={user}
+        items={items}
+        pendingShareItem={pendingShareItem}
+        onClearPendingShare={() => setPendingShareItem(null)}
       />
 
       <BottomNav

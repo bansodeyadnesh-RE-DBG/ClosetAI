@@ -1,4 +1,5 @@
 import os
+from typing import Optional
 
 from pydantic import BaseModel
 from app.services.recommender import generate_outfits
@@ -60,7 +61,7 @@ async def analyze_clothing(file: UploadFile = File(...)):
 class OutfitRequest(BaseModel):
     items: list[dict]
     occasion: str = "casual"
-    weather: str = "mild"
+    weather: Optional[str] = None
     limit: int = 3
 
 

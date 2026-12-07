@@ -1007,7 +1007,7 @@ h1 {
 
 .outfit-controls {
   display: grid;
-  grid-template-columns: 1fr 1fr auto;
+  grid-template-columns: 1fr 1fr auto auto;
   gap: 16px;
   align-items: end;
   margin: 22px 0 28px;
@@ -1021,6 +1021,44 @@ h1 {
   margin: 0;
   padding: 13px 26px;
   width: auto;
+}
+
+.weather-context-bar {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.weather-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 12px;
+  border: 1px solid var(--border, #d5d2c8);
+  border-radius: 999px;
+  color: var(--text, #1c1f1a);
+  background: var(--surface-subtle, #f3f2ee);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.weather-enable-btn {
+  padding: 8px 12px;
+  border: 1px solid var(--border, #d5d2c8);
+  border-radius: 999px;
+  color: var(--text, #1c1f1a);
+  background: var(--surface-subtle, #f3f2ee);
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.weather-enable-btn:hover:not(:disabled) {
+  border-color: #6c7a62;
+}
+
+.weather-enable-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 
 .outfit-results {
@@ -2386,6 +2424,7 @@ html[data-theme="dark"] .logout-button-full {
 }
 
 .inbox-trigger-btn {
+  position: relative;
   width: 40px;
   height: 40px;
   border-radius: 50%;
@@ -2398,6 +2437,17 @@ html[data-theme="dark"] .logout-button-full {
   padding: 0 !important;
   cursor: pointer;
   flex-shrink: 0;
+}
+
+.inbox-unread-dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 9px;
+  height: 9px;
+  border: 1px solid var(--surface, #1b1d21);
+  border-radius: 50%;
+  background: #ef4444;
 }
 
 .inbox-trigger-btn:hover {
@@ -2661,4 +2711,270 @@ html[data-theme="dark"] .logout-button-full {
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+}
+
+/* ==================== FIT CHECK (SHARE CLOTHES IN CHAT) ==================== */
+
+.share-button {
+  width: 100%;
+  margin-top: 6px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(108, 122, 98, 0.5) !important;
+  background: rgba(108, 122, 98, 0.14) !important;
+  color: var(--text, #f4f4f5) !important;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.share-button:hover {
+  background: rgba(108, 122, 98, 0.28) !important;
+}
+
+@media (max-width: 680px) {
+  .share-button {
+    padding: 5px 4px;
+    font-size: 10.5px;
+    border-radius: 6px;
+    margin-top: 4px;
+  }
+
+  .clothing-card.is-expanded .share-button {
+    padding: 9px 12px;
+    font-size: 12.5px;
+    border-radius: 9px;
+    margin-top: 8px;
+  }
+}
+
+.pending-share-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(108, 122, 98, 0.18);
+  border: 1px solid #6c7a62;
+}
+
+.pending-share-banner img {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.pending-share-banner div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.pending-share-banner span {
+  font-size: 11px;
+  color: var(--text-muted, #a1a1aa);
+}
+
+.pending-share-banner strong {
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pending-share-banner button {
+  background: transparent !important;
+  border: none !important;
+  color: var(--text-muted, #a1a1aa) !important;
+  cursor: pointer;
+  padding: 4px !important;
+}
+
+.fit-check-grid {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.fit-check-grid.count-1 {
+  grid-template-columns: 1fr;
+}
+
+.fit-check-grid.count-2,
+.fit-check-grid.count-3,
+.fit-check-grid.count-4 {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.fit-check-card {
+  background: rgba(0, 0, 0, 0.22);
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.fit-check-card img {
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  display: block;
+}
+
+.fit-check-meta {
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fit-check-meta strong {
+  font-size: 11.5px;
+  line-height: 1.25;
+}
+
+.fit-check-meta span {
+  font-size: 10px;
+  opacity: 0.8;
+}
+
+.chat-caption {
+  margin: 0;
+}
+
+.fit-picker-panel {
+  border-top: 1px solid var(--border, #2c2f36);
+  background: var(--surface-subtle, #24272c);
+  padding: 10px 12px;
+  max-height: 210px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fit-picker-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: var(--text-muted, #a1a1aa);
+}
+
+.fit-picker-header button {
+  background: transparent !important;
+  border: none !important;
+  color: #8fa382 !important;
+  font-weight: 600;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 0 !important;
+}
+
+.fit-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  overflow-y: auto;
+}
+
+.fit-picker-item {
+  display: flex;
+  flex-direction: column;
+  padding: 4px !important;
+  border-radius: 10px;
+  border: 2px solid transparent !important;
+  background: var(--surface, #1b1d21) !important;
+  color: var(--text, #f4f4f5) !important;
+  cursor: pointer;
+  overflow: hidden;
+  text-align: left;
+}
+
+.fit-picker-item.selected {
+  border-color: #6c7a62 !important;
+}
+
+.fit-picker-item img {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.fit-picker-item span {
+  font-size: 10px;
+  margin-top: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fit-picker-toggle {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid var(--border, #2c2f36) !important;
+  background: var(--surface-subtle, #24272c) !important;
+  color: var(--text, #f4f4f5) !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 !important;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.fit-picker-toggle.active {
+  border-color: #6c7a62 !important;
+  background: rgba(108, 122, 98, 0.25) !important;
+}
+
+.picker-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #6c7a62;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ==================== INBOX UNREAD MESSAGE DOT ==================== */
+
+.inbox-trigger-btn {
+  position: relative;
+}
+
+.inbox-unread-dot {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #4ade80;
+  border: 2px solid var(--surface, #1b1d21);
+  box-shadow: 0 0 8px rgba(74, 222, 128, 0.85);
+  animation: unreadPulse 2s ease-in-out infinite;
+}
+
+@keyframes unreadPulse {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 6px rgba(74, 222, 128, 0.75);
+  }
+  50% {
+    transform: scale(1.18);
+    box-shadow: 0 0 12px rgba(74, 222, 128, 1);
+  }
 }

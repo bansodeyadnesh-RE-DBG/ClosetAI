@@ -1,7 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 
-export default function InboxDrawer({ isOpen, onClose, user }) {
+export default function InboxDrawer({
+  isOpen,
+  onClose,
+  user,
+  items = [],
+  pendingShareItem = null,
+  onClearPendingShare,
+}) {
   const [myCode, setMyCode] = useState('');
   const [copied, setCopied] = useState(false);
   const [friendCodeInput, setFriendCodeInput] = useState('');
@@ -14,7 +21,19 @@ export default function InboxDrawer({ isOpen, onClose, user }) {
   const [newMessage, setNewMessage] = useState('');
   const [sending, setSending] = useState(false);
 
+  // Fit Check picker state
+  const [showPicker, setShowPicker] = useState(false);
+  const [selectedIds, setSelectedIds] = useState([]);
+
   const messagesEndRef = useRef(null);
+
+  // If user clicked "Share" on a wardrobe card, pre-select it
+  useEffect(() => {
+    if (pendingShareItem) {
+      setActiveRoom(null);
+      setSelectedIds([pendingShareItem.id]);
+    }
+  }, [pendingShareItem]);
 
   // Load user's friend code & chat rooms when drawer opens
   useEffect(() => {
@@ -138,7 +157,6 @@ export default function InboxDrawer({ isOpen, onClose, user }) {
     }
 
     setFriendCodeInput('');
-    // Refresh rooms list and open the new chat
     const { data: roomRow } = await supabase
       .from('chat_rooms')
       .select(`
@@ -160,10 +178,64 @@ export default function InboxDrawer({ isOpen, onClose, user }) {
     }
   };
 
+  const toggleItemSelection = (id) => {
+    setSelectedIds((prev) => {
+      if (prev.includes(id)) return prev.filter((item) => item !== id);
+      if (prev.length >= 4) return prev; // Max 4 items per Fit Check
+      return [...prev, id];
+    });
+  };
+
+  const sendFitCheck = async (targetRoom, chosenItems, captionText) => {
+    if (!targetRoom?.id || chosenItems.length === 0 || sending) return;
+
+    setSending(true);
+    const payloadItems = chosenItems.map((i) => ({
+      name: i.name || 'Clothing Item',
+      category: i.category || '',
+      color: i.color || '',
+      image_url: i.imageUrl || i.image_url || '',
+    }));
+
+    const { error } = await supabase.from('messages').insert({
+      room_id: targetRoom.id,
+      sender_id: user.id,
+      content: captionText.trim() || (payloadItems.length > 1 ? 'Fit Check' : payloadItems[0].name),
+      metadata: {
+        type: 'fit_check',
+        items: payloadItems,
+      },
+    });
+
+    setSending(false);
+    if (!error) {
+      setNewMessage('');
+      setSelectedIds([]);
+      setShowPicker(false);
+      if (onClearPendingShare) onClearPendingShare();
+    }
+  };
+
+  const handleOpenRoom = async (room) => {
+    setActiveRoom(room);
+    if (pendingShareItem) {
+      await sendFitCheck(room, [pendingShareItem], `Thoughts on this ${pendingShareItem.category || 'piece'}?`);
+    }
+  };
+
   const handleSendMessage = async (e) => {
     e.preventDefault();
+    if (!activeRoom?.id || sending) return;
+
+    // If user selected wardrobe items, send a Fit Check message
+    if (selectedIds.length > 0) {
+      const chosen = items.filter((i) => selectedIds.includes(i.id));
+      await sendFitCheck(activeRoom, chosen, newMessage);
+      return;
+    }
+
     const text = newMessage.trim();
-    if (!text || !activeRoom?.id || sending) return;
+    if (!text) return;
 
     setSending(true);
     setNewMessage('');
@@ -185,20 +257,55 @@ export default function InboxDrawer({ isOpen, onClose, user }) {
       <aside className="inbox-drawer" onClick={(e) => e.stopPropagation()}>
         <div className="inbox-header">
           {activeRoom ? (
-            <button type="button" className="inbox-back-btn" onClick={() => setActiveRoom(null)}>
+            <button
+              type="button"
+              className="inbox-back-btn"
+              onClick={() => {
+                setActiveRoom(null);
+                setShowPicker(false);
+                setSelectedIds([]);
+              }}
+            >
               ← Back
             </button>
           ) : (
             <h3>Inbox</h3>
           )}
           {activeRoom && <h4>{activeRoom.friend.display_name}</h4>}
-          <button type="button" className="inbox-close-btn" onClick={onClose} aria-label="Close inbox">
+          <button
+            type="button"
+            className="inbox-close-btn"
+            onClick={() => {
+              if (onClearPendingShare) onClearPendingShare();
+              onClose();
+            }}
+            aria-label="Close inbox"
+          >
             ✕
           </button>
         </div>
 
         {!activeRoom ? (
           <div className="inbox-body">
+            {/* Banner when sharing directly from a Wardrobe card */}
+            {pendingShareItem && (
+              <div className="pending-share-banner">
+                {(pendingShareItem.imageUrl || pendingShareItem.image_url) && (
+                  <img
+                    src={pendingShareItem.imageUrl || pendingShareItem.image_url}
+                    alt={pendingShareItem.name}
+                  />
+                )}
+                <div>
+                  <span>Tap a friend to share</span>
+                  <strong>{pendingShareItem.name}</strong>
+                </div>
+                <button type="button" onClick={onClearPendingShare} aria-label="Cancel share">
+                  ✕
+                </button>
+              </div>
+            )}
+
             {/* My Friend Code */}
             <div className="friend-code-card">
               <span>Your Friend Code</span>
@@ -235,7 +342,7 @@ export default function InboxDrawer({ isOpen, onClose, user }) {
                     key={room.id}
                     type="button"
                     className="inbox-room-item"
-                    onClick={() => setActiveRoom(room)}
+                    onClick={() => handleOpenRoom(room)}
                   >
                     <div className="inbox-avatar">
                       {room.friend.avatar_url ? (
@@ -246,7 +353,9 @@ export default function InboxDrawer({ isOpen, onClose, user }) {
                     </div>
                     <div className="inbox-room-meta">
                       <strong>{room.friend.display_name}</strong>
-                      <span>{room.friend.friend_code}</span>
+                      <span>
+                        {pendingShareItem ? 'Tap to send Fit Check →' : room.friend.friend_code}
+                      </span>
                     </div>
                   </button>
                 ))
@@ -256,18 +365,39 @@ export default function InboxDrawer({ isOpen, onClose, user }) {
         ) : (
           <div className="chat-view">
             <div className="chat-notice">
-              Chats auto-delete after 15 mins of inactivity.
+              Chats & Fit Checks auto-delete after 15 mins of inactivity.
             </div>
 
             <div className="chat-messages">
               {messages.length === 0 ? (
-                <p className="inbox-empty">Say hi! Messages disappear after 15 mins of silence.</p>
+                <p className="inbox-empty">Say hi or tap the hanger icon to send a Fit Check!</p>
               ) : (
                 messages.map((msg) => {
                   const isMine = msg.sender_id === user.id;
+                  const fitItems = msg.metadata?.type === 'fit_check' ? msg.metadata.items || [] : [];
+
                   return (
                     <div key={msg.id} className={`chat-bubble ${isMine ? 'mine' : 'theirs'}`}>
-                      <p>{msg.content}</p>
+                      {fitItems.length > 0 && (
+                        <div className={`fit-check-grid count-${Math.min(fitItems.length, 4)}`}>
+                          {fitItems.map((piece, idx) => (
+                            <div key={idx} className="fit-check-card">
+                              {piece.image_url && (
+                                <img src={piece.image_url} alt={piece.name} loading="lazy" />
+                              )}
+                              <div className="fit-check-meta">
+                                <strong>{piece.name}</strong>
+                                {(piece.category || piece.color) && (
+                                  <span>
+                                    {[piece.category, piece.color].filter(Boolean).join(' · ')}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {msg.content && <p className="chat-caption">{msg.content}</p>}
                     </div>
                   );
                 })
@@ -275,15 +405,73 @@ export default function InboxDrawer({ isOpen, onClose, user }) {
               <div ref={messagesEndRef} />
             </div>
 
+            {/* In-Chat Wardrobe Picker */}
+            {showPicker && (
+              <div className="fit-picker-panel">
+                <div className="fit-picker-header">
+                  <span>Pick up to 4 items ({selectedIds.length}/4)</span>
+                  <button type="button" onClick={() => setShowPicker(false)}>
+                    Done
+                  </button>
+                </div>
+                {items.length === 0 ? (
+                  <p className="inbox-empty">Your wardrobe is empty.</p>
+                ) : (
+                  <div className="fit-picker-grid">
+                    {items.map((item) => {
+                      const isSelected = selectedIds.includes(item.id);
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          className={`fit-picker-item ${isSelected ? 'selected' : ''}`}
+                          onClick={() => toggleItemSelection(item.id)}
+                        >
+                          {(item.imageUrl || item.image_url) && (
+                            <img
+                              src={item.imageUrl || item.image_url}
+                              alt={item.name}
+                            />
+                          )}
+                          <span>{item.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
             <form className="chat-input-bar" onSubmit={handleSendMessage}>
+              <button
+                type="button"
+                className={`fit-picker-toggle ${showPicker || selectedIds.length > 0 ? 'active' : ''}`}
+                onClick={() => setShowPicker((prev) => !prev)}
+                title="Share clothes (Fit Check)"
+                aria-label="Share clothes"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 6a2 2 0 1 0-2-2" />
+                  <path d="M12 6v2.5L3.5 15a2 2 0 0 0 1.2 3.5h14.6a2 2 0 0 0 1.2-3.5L12 8.5" />
+                </svg>
+                {selectedIds.length > 0 && <span className="picker-badge">{selectedIds.length}</span>}
+              </button>
+
               <input
                 type="text"
-                placeholder="Message..."
+                placeholder={
+                  selectedIds.length > 0
+                    ? `Add caption for ${selectedIds.length} item(s)...`
+                    : 'Message...'
+                }
                 value={newMessage}
                 onChange={(e) => setNewMessage(e.target.value)}
                 maxLength={1000}
               />
-              <button type="submit" disabled={sending || !newMessage.trim()}>
+              <button
+                type="submit"
+                disabled={sending || (!newMessage.trim() && selectedIds.length === 0)}
+              >
                 Send
               </button>
             </form>

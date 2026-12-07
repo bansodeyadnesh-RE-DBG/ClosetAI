@@ -1,3 +1,4 @@
+import re
 from itertools import product
 
 TOPS = {"tshirt", "shirt", "hoodie", "sweater"}
@@ -47,6 +48,33 @@ WEATHER_RULES = {
 
 def _norm(value: str | None) -> str:
     return (value or "").strip().lower()
+
+
+def _normalize_weather(weather: str | None) -> str:
+    normalized = _norm(weather)
+    if normalized in WEATHER_RULES:
+        return normalized
+
+    temperature_match = re.search(r"(-?\d+(?:\.\d+)?)\s*°\s*c", normalized)
+    humidity_match = re.search(r"(\d+(?:\.\d+)?)\s*%\s*humidity", normalized)
+    temperature = float(temperature_match.group(1)) if temperature_match else None
+    humidity = float(humidity_match.group(1)) if humidity_match else None
+
+    if "snow" in normalized or "cold" in normalized or (
+        temperature is not None and temperature <= 10
+    ):
+        return "cold"
+
+    if (
+        "hot" in normalized
+        or "warm" in normalized
+        or re.search(r"\bhumid\b", normalized) is not None
+        or (temperature is not None and temperature >= 25)
+        or (humidity is not None and humidity >= 70)
+    ):
+        return "hot"
+
+    return "mild"
 
 
 def _score_outfit(items: list[dict], occasion: str, weather: str) -> tuple[int, list[str]]:
@@ -109,9 +137,11 @@ def _score_outfit(items: list[dict], occasion: str, weather: str) -> tuple[int, 
 def generate_outfits(
     items: list[dict],
     occasion: str = "casual",
-    weather: str = "mild",
+    weather: str | None = None,
     limit: int = 3,
 ) -> list[dict]:
+    weather = _normalize_weather(weather)
+
     tops = [i for i in items if _norm(i.get("category")) in TOPS]
     bottoms = [i for i in items if _norm(i.get("category")) in BOTTOMS]
     outerwear = [i for i in items if _norm(i.get("category")) in OUTERWEAR]
