@@ -803,6 +803,138 @@ h1 {
   border-color: rgba(248, 113, 113, 0.3);
   color: #fca5a5;
 }
+
+/* ==================== EXPANDABLE WARDROBE SEARCH ==================== */
+
+.top-bar-left,
+.top-bar-right {
+  flex: 1;
+  min-width: 0;
+}
+
+.top-bar-center {
+  display: flex;
+  flex: 1.5;
+  min-width: 0;
+  justify-content: center;
+}
+
+.top-bar-right {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.top-search-box {
+  width: 44px;
+  transition: width 0.2s ease;
+}
+
+.top-search-box.expanded {
+  width: 100%;
+  max-width: 440px;
+}
+
+.search-trigger-btn {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--border, #e5e2dc);
+  border-radius: 14px;
+  background: var(--surface, #ffffff);
+  color: var(--text, #1c1f1a);
+}
+
+.search-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 44px;
+  padding: 0 10px 0 14px;
+  border: 1px solid var(--border, #e5e2dc);
+  border-radius: 14px;
+  background: var(--surface, #ffffff);
+  color: var(--text-muted, #6b7280);
+}
+
+.search-input-wrap input {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text, #1c1f1a);
+  box-shadow: none;
+  font-size: 13px;
+}
+
+.search-input-wrap input:focus {
+  border: 0;
+  box-shadow: none;
+}
+
+.search-close-btn {
+  display: grid;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted, #6b7280);
+  font-size: 13px;
+}
+
+.wardrobe-filters select {
+  max-width: 240px;
+  margin-left: auto;
+}
+
+[data-theme='dark'] .search-trigger-btn,
+[data-theme='dark'] .search-input-wrap {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+}
+
+[data-theme='dark'] .search-input-wrap input {
+  background: transparent;
+  color: var(--text);
+}
+
+@media (max-width: 680px) {
+  .top-bar-minimal {
+    gap: 10px;
+  }
+
+  .top-bar-left,
+  .top-bar-right {
+    flex: 0 1 auto;
+  }
+
+  .top-bar-center {
+    flex: 1;
+  }
+
+  .top-bar-minimal h1 {
+    font-size: 24px;
+  }
+
+  .count-pill {
+    padding: 6px 9px;
+    font-size: 11px;
+  }
+
+  .wardrobe-filters select {
+    max-width: none;
+  }
+}
 .edit-button {
   margin-top: auto;
   border: 1px solid #d7ddd0;
@@ -1688,4 +1820,186 @@ html[data-theme="dark"] .logout-button-full {
   background: rgba(185, 28, 28, 0.16);
   border-color: rgba(248, 113, 113, 0.3);
   color: #fca5a5;
+}
+
+/* ==================== TOP BAR & EXPANDABLE SEARCH ==================== */
+
+.top-bar-minimal {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 16px;
+  padding: 24px 0 18px;
+  border-bottom: 1px solid var(--border, #2c2f36);
+}
+
+.top-bar-left {
+  justify-self: start;
+}
+
+.top-bar-center {
+  justify-self: center;
+}
+
+.top-bar-right {
+  justify-self: end;
+}
+
+.search-trigger-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid var(--border, #2c2f36) !important;
+  background: var(--surface, #1b1d21) !important;
+  color: var(--text, #f4f4f5) !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.2s ease;
+}
+
+.search-trigger-btn:hover {
+  transform: scale(1.06);
+  border-color: #6c7a62 !important;
+}
+
+.search-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface, #1b1d21);
+  border: 1px solid var(--border, #3a3e47);
+  border-radius: 999px;
+  padding: 6px 12px 6px 14px;
+  width: 300px;
+  max-width: 55vw;
+  animation: expandSearch 0.2s ease-out;
+}
+
+@keyframes expandSearch {
+  from {
+    width: 44px;
+    opacity: 0.4;
+  }
+  to {
+    width: 300px;
+    opacity: 1;
+  }
+}
+
+.search-inner-icon {
+  color: var(--text-muted, #a1a1aa);
+  flex-shrink: 0;
+}
+
+.search-input-wrap input {
+  border: none !important;
+  background: transparent !important;
+  color: var(--text, #f4f4f5) !important;
+  padding: 4px 0 !important;
+  font-size: 13.5px;
+  box-shadow: none !important;
+  outline: none;
+  width: 100%;
+}
+
+.search-close-btn {
+  border: none !important;
+  background: transparent !important;
+  color: var(--text-muted, #a1a1aa) !important;
+  padding: 2px 6px !important;
+  font-size: 13px;
+  cursor: pointer;
+  box-shadow: none !important;
+}
+
+.search-close-btn:hover {
+  color: var(--text, #ffffff) !important;
+  transform: none !important;
+}
+
+/* Remove blank space in category filter row */
+.wardrobe-filters {
+  display: block;
+  margin: 16px 0 24px;
+}
+
+.wardrobe-filters select {
+  width: 100%;
+  margin: 0;
+}
+
+/* ==================== WIDER FLOATING DOCK & GLITCH FIX ==================== */
+
+.floating-nav {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+  min-width: 310px;
+  padding: 10px 22px;
+  border-radius: 28px;
+  background: rgba(24, 25, 29, 0.88);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+}
+
+.nav-squircle {
+  width: 64px;
+  height: 54px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background: #27292f !important;
+  color: #b4b7c0 !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 !important;
+  margin: 0 !important;
+  cursor: pointer;
+  box-shadow: none !important;
+  transition: transform 0.18s ease, background 0.18s ease, color 0.18s ease;
+}
+
+.nav-squircle:hover {
+  transform: translateY(-2px);
+  background: #32353d !important;
+  color: #ffffff !important;
+}
+
+.nav-squircle.active {
+  background: #ffffff !important;
+  color: #141518 !important;
+  border-color: #ffffff !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3) !important;
+}
+
+@media (max-width: 680px) {
+  .top-bar-minimal {
+    grid-template-columns: auto 1fr auto;
+    gap: 10px;
+  }
+
+  .top-bar-minimal h1 {
+    font-size: 22px;
+  }
+
+  .search-input-wrap {
+    width: 190px;
+  }
+
+  .floating-nav {
+    min-width: 280px;
+    gap: 20px;
+    padding: 8px 18px;
+  }
 }

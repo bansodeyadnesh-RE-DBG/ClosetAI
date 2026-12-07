@@ -28,15 +28,16 @@ const MAX_RAW_SIZE_BYTES = MAX_RAW_SIZE_MB * 1024 * 1024;
 function Wardrobe({ user }) {
   const [items, setItems] = useState([]);
   const [activeTab, setActiveTab] = useState("wardrobe");
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [theme, setTheme] = useState(
-    () => localStorage.getItem("closetai-theme") || "light"
+    () => localStorage.getItem("closetai-theme") || "dark"
   );
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
   const [editingItem, setEditingItem] = useState(null);
-  const [searchTerm, setSearchTerm] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
 
   const [name, setName] = useState("");
@@ -414,7 +415,7 @@ function Wardrobe({ user }) {
   }
 
   const filteredItems = items.filter((item) => {
-    const query = searchTerm.trim().toLowerCase();
+    const query = searchQuery.trim().toLowerCase();
 
     const matchesSearch =
       !query ||
@@ -432,15 +433,85 @@ function Wardrobe({ user }) {
   return (
     <main className="wardrobe-page">
       <header className="top-bar-minimal">
-        <h1>
-          {activeTab === "wardrobe" && "My Wardrobe"}
-          {activeTab === "add" &&
-            (editingItem ? "Edit Item" : "Add to Wardrobe")}
-          {activeTab === "profile" && "Profile"}
-        </h1>
-        {activeTab === "wardrobe" && (
-          <span className="count-pill">{items.length} items</span>
-        )}
+        <div className="top-bar-left">
+          <h1>
+            {activeTab === "wardrobe" && "My Wardrobe"}
+            {activeTab === "add" &&
+              (editingItem ? "Edit Item" : "Add to Wardrobe")}
+            {activeTab === "profile" && "Profile"}
+          </h1>
+        </div>
+
+        <div className="top-bar-center">
+          {activeTab === "wardrobe" && (
+            <div className={`top-search-box ${isSearchOpen ? "expanded" : ""}`}>
+              {!isSearchOpen ? (
+                <button
+                  type="button"
+                  className="search-trigger-btn"
+                  onClick={() => setIsSearchOpen(true)}
+                  aria-label="Open search"
+                  title="Search wardrobe"
+                >
+                  <svg
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <circle cx="11" cy="11" r="8" />
+                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                  </svg>
+                </button>
+              ) : (
+                <div className="search-input-wrap">
+                  <svg
+                    className="search-inner-icon"
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <circle cx="11" cy="11" r="8" />
+                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                  </svg>
+                  <input
+                    type="text"
+                    placeholder="Search name, colour, pattern..."
+                    value={searchQuery}
+                    onChange={(event) => setSearchQuery(event.target.value)}
+                    autoFocus
+                  />
+                  <button
+                    type="button"
+                    className="search-close-btn"
+                    onClick={() => {
+                      setSearchQuery("");
+                      setIsSearchOpen(false);
+                    }}
+                    aria-label="Close search"
+                  >
+                    ✕
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="top-bar-right">
+          {activeTab === "wardrobe" && (
+            <span className="count-pill">{items.length} items</span>
+          )}
+        </div>
       </header>
 
       {activeTab !== "add" && error && (
@@ -600,13 +671,6 @@ function Wardrobe({ user }) {
                 </div>
 
                 <div className="wardrobe-filters">
-                  <input
-                    type="search"
-                    placeholder="Search by name, colour or pattern..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                  />
-
                   <select
                     value={categoryFilter}
                     onChange={(e) => setCategoryFilter(e.target.value)}
