@@ -1,15 +1,48 @@
 import { useState } from 'react';
+import { supabase } from '../lib/supabase';
 
 export default function ProfileTab({ user, items = [], theme, onToggleTheme, onLogout }) {
-  const [showAbout, setShowAbout] = useState(false);
-
-  const displayName =
+  const initialDisplayName =
     user?.user_metadata?.full_name ||
     user?.user_metadata?.name ||
     user?.email?.split('@')[0] ||
     'ClosetAI Member';
 
-  const initial = displayName.charAt(0).toUpperCase();
+  const [displayName, setDisplayName] = useState(initialDisplayName);
+  const [isEditingName, setIsEditingName] = useState(false);
+  const [nameInput, setNameInput] = useState(initialDisplayName);
+  const [savingName, setSavingName] = useState(false);
+  const [nameError, setNameError] = useState('');
+  const [showAbout, setShowAbout] = useState(false);
+
+  const initial = displayName.trim().charAt(0).toUpperCase() || 'U';
+
+  const handleSaveName = async (e) => {
+    e.preventDefault();
+    const trimmed = nameInput.trim();
+
+    if (!trimmed) {
+      setNameError('Name cannot be empty.');
+      return;
+    }
+
+    setSavingName(true);
+    setNameError('');
+
+    const { error } = await supabase.auth.updateUser({
+      data: { full_name: trimmed },
+    });
+
+    setSavingName(false);
+
+    if (error) {
+      setNameError(error.message || 'Could not update name.');
+      return;
+    }
+
+    setDisplayName(trimmed);
+    setIsEditingName(false);
+  };
 
   // Compute quick wardrobe stats
   const totalItems = items.length;
@@ -34,8 +67,60 @@ export default function ProfileTab({ user, items = [], theme, onToggleTheme, onL
       {/* User Identity Card */}
       <div className="profile-card">
         <div className="profile-avatar-lg">{initial}</div>
+
         <div className="profile-identity">
-          <h2>{displayName}</h2>
+          {!isEditingName ? (
+            <div className="profile-name-row">
+              <h2>{displayName}</h2>
+              <button
+                type="button"
+                className="rename-btn"
+                onClick={() => {
+                  setNameInput(displayName);
+                  setNameError('');
+                  setIsEditingName(true);
+                }}
+                aria-label="Rename username"
+                title="Rename username"
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 20h9" />
+                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                </svg>
+                <span>Edit</span>
+              </button>
+            </div>
+          ) : (
+            <form className="rename-form" onSubmit={handleSaveName}>
+              <input
+                type="text"
+                value={nameInput}
+                onChange={(e) => setNameInput(e.target.value)}
+                maxLength={40}
+                placeholder="Enter your name"
+                autoFocus
+                disabled={savingName}
+              />
+              <div className="rename-actions">
+                <button type="submit" className="rename-save-btn" disabled={savingName}>
+                  {savingName ? 'Saving...' : 'Save'}
+                </button>
+                <button
+                  type="button"
+                  className="rename-cancel-btn"
+                  onClick={() => {
+                    setIsEditingName(false);
+                    setNameError('');
+                  }}
+                  disabled={savingName}
+                >
+                  Cancel
+                </button>
+              </div>
+              {nameError && <span className="rename-error">{nameError}</span>}
+            </form>
+          )}
+
           <p>{user?.email}</p>
           <span className="member-pill">Member since {joinedDate}</span>
         </div>
