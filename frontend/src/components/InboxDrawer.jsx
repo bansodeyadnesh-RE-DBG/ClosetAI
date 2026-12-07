@@ -6,7 +6,7 @@ export default function InboxDrawer({
   onClose,
   user,
   items = [],
-  pendingShareItem = null,
+  pendingShare = null,
   onClearPendingShare,
 }) {
   const [myCode, setMyCode] = useState('');
@@ -27,13 +27,13 @@ export default function InboxDrawer({
 
   const messagesEndRef = useRef(null);
 
-  // If user clicked "Share" on a wardrobe card, pre-select it
+  // If the user selected clothes to share, pre-select them in the picker.
   useEffect(() => {
-    if (pendingShareItem) {
+    if (pendingShare) {
       setActiveRoom(null);
-      setSelectedIds([pendingShareItem.id]);
+      setSelectedIds([]);
     }
-  }, [pendingShareItem]);
+  }, [pendingShare]);
 
   // Load user's friend code & chat rooms when drawer opens
   useEffect(() => {
@@ -218,8 +218,12 @@ export default function InboxDrawer({
 
   const handleOpenRoom = async (room) => {
     setActiveRoom(room);
-    if (pendingShareItem) {
-      await sendFitCheck(room, [pendingShareItem], `Thoughts on this ${pendingShareItem.category || 'piece'}?`);
+    if (pendingShare?.items?.length) {
+      await sendFitCheck(
+        room,
+        pendingShare.items,
+        pendingShare.caption || pendingShare.title
+      );
     }
   };
 
@@ -287,18 +291,24 @@ export default function InboxDrawer({
 
         {!activeRoom ? (
           <div className="inbox-body">
-            {/* Banner when sharing directly from a Wardrobe card */}
-            {pendingShareItem && (
+            {/* Banner when sharing directly from the wardrobe or outfit generator */}
+            {pendingShare && (
               <div className="pending-share-banner">
-                {(pendingShareItem.imageUrl || pendingShareItem.image_url) && (
+                {(pendingShare.items?.[0]?.image_url ||
+                  pendingShare.items?.[0]?.imageUrl) && (
                   <img
-                    src={pendingShareItem.imageUrl || pendingShareItem.image_url}
-                    alt={pendingShareItem.name}
+                    src={
+                      pendingShare.items[0].image_url ||
+                      pendingShare.items[0].imageUrl
+                    }
+                    alt={pendingShare.title}
                   />
                 )}
                 <div>
-                  <span>Tap a friend to share</span>
-                  <strong>{pendingShareItem.name}</strong>
+                  <span>
+                    Tap a friend to share ({pendingShare.items?.length || 0} items)
+                  </span>
+                  <strong>{pendingShare.title}</strong>
                 </div>
                 <button type="button" onClick={onClearPendingShare} aria-label="Cancel share">
                   ✕
@@ -354,7 +364,7 @@ export default function InboxDrawer({
                     <div className="inbox-room-meta">
                       <strong>{room.friend.display_name}</strong>
                       <span>
-                        {pendingShareItem ? 'Tap to send Fit Check →' : room.friend.friend_code}
+                        {pendingShare ? 'Tap to send Fit Check →' : room.friend.friend_code}
                       </span>
                     </div>
                   </button>

@@ -38,7 +38,7 @@ function Wardrobe({ user }) {
   const [isInboxOpen, setIsInboxOpen] = useState(false);
   const [hasUnread, setHasUnread] = useState(false);
   const isInboxOpenRef = useRef(isInboxOpen);
-  const [pendingShareItem, setPendingShareItem] = useState(null);
+  const [pendingShare, setPendingShare] = useState(null);
   const [theme, setTheme] = useState(
     () => localStorage.getItem("closetai-theme") || "dark"
   );
@@ -830,7 +830,11 @@ function Wardrobe({ user }) {
                             type="button"
                             className="share-button"
                             onClick={() => {
-                              setPendingShareItem(item);
+                              setPendingShare({
+                                title: item.name,
+                                caption: `Thoughts on this ${item.category || "piece"}?`,
+                                items: [item],
+                              });
                               setIsInboxOpen(true);
                             }}
                           >
@@ -861,10 +865,20 @@ function Wardrobe({ user }) {
               </section>
 
               <OutfitGenerator
+                key={user?.id || "anonymous"}
+                userId={user?.id}
                 items={items}
                 weather={weather}
                 loadingWeather={loadingWeather}
                 onLoadWeather={handleLoadWeather}
+                onShareOutfit={(outfit, index) => {
+                  setPendingShare({
+                    title: `Outfit #${index + 1}`,
+                    caption: `Fit Check — Outfit #${index + 1} (${outfit.score}% match). Thoughts?`,
+                    items: outfit.items,
+                  });
+                  setIsInboxOpen(true);
+                }}
               />
             </>
           )}
@@ -887,8 +901,8 @@ function Wardrobe({ user }) {
         onClose={() => setIsInboxOpen(false)}
         user={user}
         items={items}
-        pendingShareItem={pendingShareItem}
-        onClearPendingShare={() => setPendingShareItem(null)}
+        pendingShare={pendingShare}
+        onClearPendingShare={() => setPendingShare(null)}
       />
 
       <BottomNav

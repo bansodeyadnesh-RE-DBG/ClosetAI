@@ -1,11 +1,65 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-function OutfitGenerator({ items, weather, loadingWeather, onLoadWeather }) {
+const OUTFIT_TTL_MS = 15 * 60 * 1000;
+
+function OutfitGenerator({
+  userId,
+  items,
+  weather,
+  loadingWeather,
+  onLoadWeather,
+  onShareOutfit,
+}) {
   const [occasion, setOccasion] = useState("casual");
   const [weatherPreference, setWeatherPreference] = useState("mild");
-  const [outfits, setOutfits] = useState([]);
+  const outfitStorageKey = userId ? `closetai_outfits_${userId}` : null;
+  const [outfits, setOutfits] = useState(() => {
+    if (!outfitStorageKey) return [];
+    try {
+      const raw = localStorage.getItem(outfitStorageKey);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      if (Date.now() > parsed.expiresAt) {
+        localStorage.removeItem(outfitStorageKey);
+        return [];
+      }
+      return Array.isArray(parsed.outfits) ? parsed.outfits : [];
+    } catch {
+      return [];
+    }
+  });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!outfitStorageKey || outfits.length === 0) return;
+
+    const raw = localStorage.getItem(outfitStorageKey);
+    if (!raw) return;
+
+    let expiresAt;
+    try {
+      ({ expiresAt } = JSON.parse(raw));
+    } catch {
+      localStorage.removeItem(outfitStorageKey);
+      setOutfits([]);
+      return;
+    }
+
+    const remaining = expiresAt - Date.now();
+    if (remaining <= 0) {
+      localStorage.removeItem(outfitStorageKey);
+      setOutfits([]);
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      localStorage.removeItem(outfitStorageKey);
+      setOutfits([]);
+    }, remaining);
+
+    return () => clearTimeout(timer);
+  }, [outfits, outfitStorageKey]);
 
   async function handleGenerate(event) {
     event.preventDefault();
@@ -38,7 +92,17 @@ function OutfitGenerator({ items, weather, loadingWeather, onLoadWeather }) {
         throw new Error(data.detail || "Could not generate outfits.");
       }
 
-      setOutfits(data.outfits || []);
+      const generated = data.outfits || [];
+      setOutfits(generated);
+      if (outfitStorageKey) {
+        localStorage.setItem(
+          outfitStorageKey,
+          JSON.stringify({
+            outfits: generated,
+            expiresAt: Date.now() + OUTFIT_TTL_MS,
+          })
+        );
+      }
     } catch (err) {
       setError(err.message);
     } finally {
@@ -106,7 +170,16 @@ function OutfitGenerator({ items, weather, loadingWeather, onLoadWeather }) {
           <article className="outfit-card" key={index}>
             <div className="outfit-card-header">
               <h3>Outfit #{index + 1}</h3>
-              <span className="score-badge">{outfit.score}% match</span>
+              <div className="outfit-card-actions">
+                <span className="match-badge">{outfit.score}% match</span>
+                <button
+                  type="button"
+                  className="share-outfit-btn"
+                  onClick={() => onShareOutfit(outfit, index)}
+                >
+                  Share to Chat
+                </button>
+              </div>
             </div>
 
             <div className="outfit-items-row">

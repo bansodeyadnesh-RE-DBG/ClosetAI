@@ -1086,7 +1086,8 @@ h1 {
   margin: 0;
 }
 
-.score-badge {
+.score-badge,
+.match-badge {
   background: #1f2922;
   color: #ffffff;
   padding: 6px 14px;
@@ -1094,6 +1095,28 @@ h1 {
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.3px;
+}
+
+.outfit-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.share-outfit-btn {
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(108, 122, 98, 0.5) !important;
+  background: rgba(108, 122, 98, 0.14) !important;
+  color: var(--text, #f4f4f5) !important;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.share-outfit-btn:hover {
+  background: rgba(108, 122, 98, 0.28) !important;
 }
 
 .outfit-items-row {
@@ -2977,4 +3000,28 @@ html[data-theme="dark"] .logout-button-full {
     transform: scale(1.18);
     box-shadow: 0 0 12px rgba(74, 222, 128, 1);
   }
+}
+
+/* ==================== GENERATED OUTFIT SHARE BUTTON ==================== */
+
+.outfit-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.share-outfit-btn {
+  padding: 5px 11px !important;
+  border-radius: 999px;
+  border: 1px solid rgba(108, 122, 98, 0.55) !important;
+  background: rgba(108, 122, 98, 0.16) !important;
+  color: var(--text, #f4f4f5) !important;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.share-outfit-btn:hover {
+  background: rgba(108, 122, 98, 0.32) !important;
 }
