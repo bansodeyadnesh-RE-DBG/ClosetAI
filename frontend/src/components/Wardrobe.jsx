@@ -40,6 +40,8 @@ function Wardrobe({ user }) {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isInboxOpen, setIsInboxOpen] = useState(false);
   const [isCameraOpen, setIsCameraOpen] = useState(false);
+  const lastClosetTapRef = useRef(0);
+  const refreshMessageTimeoutRef = useRef(null);
   const { swipeHandlers, trackStyle } = useSwipeTabs({
     tabs: DOCK_TABS,
     activeTab,
@@ -56,6 +58,8 @@ function Wardrobe({ user }) {
     () => localStorage.getItem("closetai-theme") || "dark"
   );
   const [loading, setLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [refreshMessage, setRefreshMessage] = useState("");
   const [uploading, setUploading] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
@@ -88,6 +92,10 @@ function Wardrobe({ user }) {
   useEffect(() => {
     void handleLoadWeather();
   }, [handleLoadWeather]);
+
+  useEffect(() => {
+    return () => clearTimeout(refreshMessageTimeoutRef.current);
+  }, []);
 
   useEffect(() => {
     isInboxOpenRef.current = isInboxOpen;
@@ -182,12 +190,71 @@ function Wardrobe({ user }) {
       );
 
       setItems(itemsWithImages);
+      return true;
     } catch (err) {
       setError(err.message);
+      return false;
     } finally {
       setLoading(false);
     }
   }
+
+  const handleSmartRefresh = async () => {
+    if (isRefreshing) return;
+
+    clearTimeout(refreshMessageTimeoutRef.current);
+    setIsRefreshing(true);
+    setRefreshMessage("Refreshing...");
+    if (navigator.vibrate) navigator.vibrate(15);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+
+    const minSpin = new Promise((resolve) => setTimeout(resolve, 550));
+
+    try {
+      const [itemsResult, weatherResult] = await Promise.allSettled([
+        loadItems(),
+        handleLoadWeather(),
+        minSpin,
+      ]);
+      const itemsRefreshed =
+        itemsResult.status === "fulfilled" && itemsResult.value;
+      const weatherRefreshed = weatherResult.status === "fulfilled";
+
+      if (!weatherRefreshed) {
+        const reason = weatherResult.reason;
+        const detail =
+          reason instanceof Error ? reason.message : String(reason);
+        setError((previousError) =>
+          previousError || `Weather refresh failed: ${detail}`
+        );
+      }
+
+      setRefreshMessage(
+        itemsRefreshed && weatherRefreshed ? "Up to date" : "Refresh failed"
+      );
+    } finally {
+      setIsRefreshing(false);
+      refreshMessageTimeoutRef.current = setTimeout(
+        () => setRefreshMessage(""),
+        1400
+      );
+    }
+  };
+
+  const handleClosetTabTap = () => {
+    const now = Date.now();
+    const isDoubleTap = now - lastClosetTapRef.current < 320;
+    lastClosetTapRef.current = now;
+
+    if (isDoubleTap) {
+      lastClosetTapRef.current = 0;
+      setActiveTab("wardrobe");
+      void handleSmartRefresh();
+      return;
+    }
+
+    setActiveTab("wardrobe");
+  };
 
   useEffect(() => {
     loadItems();
@@ -952,6 +1019,9 @@ function Wardrobe({ user }) {
           user?.user_metadata?.display_name
         }
         avatarUrl={avatarUrl}
+        onClosetTabTap={handleClosetTabTap}
+        isRefreshing={isRefreshing}
+        refreshMessage={refreshMessage}
       />
     </div>
   );
