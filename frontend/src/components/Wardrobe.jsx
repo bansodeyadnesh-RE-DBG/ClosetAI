@@ -1,7 +1,9 @@
-
+import { compressImage } from '../lib/compressImage';
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import OutfitGenerator from "./OutfitGenerator";
+import BottomNav from "./BottomNav";
+import ProfileTab from "./ProfileTab";
 
 const categories = [
   { value: "tshirt", label: "T-Shirt" },
@@ -20,9 +22,15 @@ const categories = [
 ];
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
+const MAX_RAW_SIZE_MB = 10;
+const MAX_RAW_SIZE_BYTES = MAX_RAW_SIZE_MB * 1024 * 1024;
 
 function Wardrobe({ user }) {
   const [items, setItems] = useState([]);
+  const [activeTab, setActiveTab] = useState("wardrobe");
+  const [theme, setTheme] = useState(
+    () => localStorage.getItem("closetai-theme") || "light"
+  );
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
@@ -40,6 +48,17 @@ function Wardrobe({ user }) {
 
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    localStorage.setItem("closetai-theme", theme);
+  }, [theme]);
+
+  function toggleTheme() {
+    setTheme((previousTheme) =>
+      previousTheme === "light" ? "dark" : "light"
+    );
+  }
 
   async function loadItems() {
     setLoading(true);
@@ -128,6 +147,41 @@ function Wardrobe({ user }) {
       setError(`Auto-detect unavailable: ${err.message}`);
     } finally {
       setAnalyzing(false);
+    }
+  }
+
+  async function handleFileChange(event) {
+    const rawFile = event.target.files?.[0] || null;
+    if (!rawFile) {
+      setFile(null);
+      return;
+    }
+
+    if (rawFile.size > MAX_RAW_SIZE_BYTES) {
+      setFile(null);
+      setError(`Image is too large. Maximum size is ${MAX_RAW_SIZE_MB} MB.`);
+      return;
+    }
+
+    setError("");
+
+    try {
+      const compressed = await compressImage(rawFile);
+      setFile(compressed);
+      if (!editingItem) {
+        await handleAnalyzeImage(compressed);
+      }
+    } catch {
+      if (rawFile.size > MAX_FILE_SIZE) {
+        setFile(null);
+        setError("Could not compress this image. Please try a smaller photo.");
+        return;
+      }
+
+      setFile(rawFile);
+      if (!editingItem) {
+        await handleAnalyzeImage(rawFile);
+      }
     }
   }
 
@@ -243,6 +297,7 @@ function Wardrobe({ user }) {
         setMessage("Clothing item added successfully!");
       }
 
+      setActiveTab("wardrobe");
       setName("");
       setCategory("tshirt");
       setColor("");
@@ -274,6 +329,7 @@ function Wardrobe({ user }) {
   }
 
   function handleEdit(item) {
+    setActiveTab("add");
     setEditingItem(item);
 
     setName(item.name);
@@ -296,6 +352,7 @@ function Wardrobe({ user }) {
   }
 
   function cancelEdit() {
+    setActiveTab("wardrobe");
     setEditingItem(null);
     setName("");
     setCategory("tshirt");
@@ -374,248 +431,277 @@ function Wardrobe({ user }) {
 
   return (
     <main className="wardrobe-page">
-      <header className="dashboard-header">
-        <div>
-          <div className="brand">ClosetAI</div>
-          <p>Your personal digital wardrobe</p>
-        </div>
-
-        <div className="account-info">
-          <span>{user.email}</span>
-          <button onClick={() => supabase.auth.signOut()}>
-            Logout
-          </button>
-        </div>
+      <header className="top-bar-minimal">
+        <h1>
+          {activeTab === "wardrobe" && "My Wardrobe"}
+          {activeTab === "add" &&
+            (editingItem ? "Edit Item" : "Add to Wardrobe")}
+          {activeTab === "profile" && "Profile"}
+        </h1>
+        {activeTab === "wardrobe" && (
+          <span className="count-pill">{items.length} items</span>
+        )}
       </header>
 
-      <section className="wardrobe-heading">
-        <div>
-          <p className="eyebrow">YOUR COLLECTION</p>
-          <h1>My Wardrobe</h1>
-          <p>Everything you own, organised in one place.</p>
-        </div>
+      {activeTab !== "add" && error && (
+        <div className="error-message">{error}</div>
+      )}
+      {activeTab !== "add" && message && (
+        <div className="success-message">{message}</div>
+      )}
 
-        <div className="item-count">
-          <strong>{items.length}</strong>
-          <span>Clothing items</span>
-        </div>
-      </section>
+      {activeTab === "add" && (
+        <section className="upload-section">
+          <h2>
+            {editingItem ? "Edit clothing item" : "Add a clothing item"}
+          </h2>
 
-      <section className="upload-section">
-        <h2>
-          {editingItem ? "Edit clothing item" : "Add a clothing item"}
-        </h2>
+          <p>
+            {editingItem
+              ? "Update the details or replace the clothing photo."
+              : "Upload a clear photo and add a few details."}
+          </p>
 
-        <p>
-          {editingItem
-            ? "Update the details or replace the clothing photo."
-            : "Upload a clear photo and add a few details."}
-        </p>
-
-        <form onSubmit={handleUpload} className="upload-form">
-          <div className="form-group">
-            <label>Item name *</label>
-            <input
-              type="text"
-              placeholder="e.g. Black oversized T-shirt"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-            />
-          </div>
-
-          <div className="form-row">
+          <form onSubmit={handleUpload} className="upload-form">
             <div className="form-group">
-              <label>Category *</label>
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-              >
-                {categories.map((item) => (
-                  <option key={item.value} value={item.value}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="form-group">
-              <label>Main colour</label>
+              <label>Item name *</label>
               <input
                 type="text"
-                placeholder="e.g. Black"
-                value={color}
-                onChange={(e) => setColor(e.target.value)}
+                placeholder="e.g. Black oversized T-shirt"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
               />
             </div>
-          </div>
 
-          <div className="form-group">
-            <label>Pattern</label>
-            <input
-              type="text"
-              placeholder="e.g. Plain, striped, checked"
-              value={pattern}
-              onChange={(e) => setPattern(e.target.value)}
-            />
-          </div>
+            <div className="form-row">
+              <div className="form-group">
+                <label>Category *</label>
+                <select
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                >
+                  {categories.map((item) => (
+                    <option key={item.value} value={item.value}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-          <div className="form-group">
-            <label>Notes</label>
-            <textarea
-              placeholder="Optional details..."
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              rows={3}
-            />
-          </div>
+              <div className="form-group">
+                <label>Main colour</label>
+                <input
+                  type="text"
+                  placeholder="e.g. Black"
+                  value={color}
+                  onChange={(e) => setColor(e.target.value)}
+                />
+              </div>
+            </div>
 
-          <div className="form-group">
-            <label>Clothing image *</label>
-            <input
-              id="clothing-image"
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={(e) => {
-                const chosen = e.target.files?.[0] || null;
-                setFile(chosen);
-                if (chosen && !editingItem) {
-                  handleAnalyzeImage(chosen);
-                }
-              }}
-              required={!editingItem}
-            />
-            <small>JPG, PNG or WebP. Maximum size: 5 MB.</small>
-          </div>
+            <div className="form-group">
+              <label>Pattern</label>
+              <input
+                type="text"
+                placeholder="e.g. Plain, striped, checked"
+                value={pattern}
+                onChange={(e) => setPattern(e.target.value)}
+              />
+            </div>
 
-          {file && (
-            <p className="selected-file">
-              Selected: {file.name}
-            </p>
-          )}
+            <div className="form-group">
+              <label>Notes</label>
+              <textarea
+                placeholder="Optional details..."
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                rows={3}
+              />
+            </div>
 
-          {error && <div className="error-message">{error}</div>}
-          {message && <div className="success-message">{message}</div>}
+            <div className="form-group">
+              <label>Clothing image *</label>
+              <input
+                id="clothing-image"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleFileChange}
+                required={!editingItem}
+              />
+              <small>
+                JPG, PNG or WebP. Maximum size: 10 MB (auto-compressed).
+              </small>
+            </div>
 
-          <button
-            type="submit"
-            className="primary-button"
-            disabled={uploading || analyzing}
-          >
-            {analyzing
-              ? "Analyzing image with AI..."
-              : uploading
-                ? "Please wait..."
-                : editingItem
-                  ? "Save changes"
-                  : "Add to my wardrobe"}
-          </button>
+            {file && (
+              <p className="selected-file">Selected: {file.name}</p>
+            )}
 
-          {editingItem && (
+            {error && <div className="error-message">{error}</div>}
+            {message && <div className="success-message">{message}</div>}
+
             <button
-              type="button"
-              className="cancel-button"
-              onClick={cancelEdit}
+              type="submit"
+              className="primary-button"
+              disabled={uploading || analyzing}
             >
-              Cancel editing
+              {analyzing
+                ? "Analyzing image with AI..."
+                : uploading
+                  ? "Please wait..."
+                  : editingItem
+                    ? "Save changes"
+                    : "Add to my wardrobe"}
             </button>
-          )}
-        </form>
-      </section>
 
-      <OutfitGenerator items={items} />
+            {editingItem && (
+              <button
+                type="button"
+                className="cancel-button"
+                onClick={cancelEdit}
+              >
+                Cancel editing
+              </button>
+            )}
+          </form>
+        </section>
+      )}
 
-      <section className="collection-section">
-        <div className="section-title">
-          <div>
-            <p className="eyebrow">YOUR CLOTHES</p>
-            <h2>Wardrobe collection</h2>
-          </div>
-        </div>
+      {activeTab === "wardrobe" && (
+        <>
+          {loading ? (
+            <p className="empty-message">Loading your wardrobe...</p>
+          ) : items.length === 0 ? (
+            <div className="empty-state">
+              <div className="empty-symbol">🧥</div>
+              <h3>Looks very empty here</h3>
+              <p>
+                Your digital closet doesn’t have any pieces yet. Add your first
+                outfit item to get started.
+              </p>
+              <button
+                type="button"
+                className="primary-button"
+                style={{ maxWidth: "220px", marginTop: "14px" }}
+                onClick={() => setActiveTab("add")}
+              >
+                + Add First Item
+              </button>
+            </div>
+          ) : (
+            <>
+              <section className="collection-section">
+                <div className="section-title">
+                  <div>
+                    <p className="eyebrow">YOUR CLOTHES</p>
+                    <h2>Wardrobe collection</h2>
+                  </div>
+                </div>
 
-        <div className="wardrobe-filters">
-          <input
-            type="search"
-            placeholder="Search by name, colour or pattern..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
-
-          <select
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-          >
-            <option value="all">All categories</option>
-
-            {categories.map((item) => (
-              <option key={item.value} value={item.value}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {loading ? (
-          <p className="empty-message">Loading your wardrobe...</p>
-        ) : items.length === 0 ? (
-          <div className="empty-state">
-            <div className="empty-symbol">✦</div>
-            <h3>Your wardrobe is empty</h3>
-            <p>Add your first clothing item using the form above.</p>
-          </div>
-        ) : filteredItems.length === 0 ? (
-          <div className="empty-state">
-            <h3>No matching clothes found</h3>
-            <p>Try changing your search or category filter.</p>
-          </div>
-        ) : (
-          <div className="clothing-grid">
-            {filteredItems.map((item) => (
-              <article className="clothing-card" key={item.id}>
-                {item.imageUrl ? (
-                  <img
-                    src={item.imageUrl}
-                    alt={item.name}
-                    className="clothing-image"
+                <div className="wardrobe-filters">
+                  <input
+                    type="search"
+                    placeholder="Search by name, colour or pattern..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
                   />
+
+                  <select
+                    value={categoryFilter}
+                    onChange={(e) => setCategoryFilter(e.target.value)}
+                  >
+                    <option value="all">All categories</option>
+
+                    {categories.map((item) => (
+                      <option key={item.value} value={item.value}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {filteredItems.length === 0 ? (
+                  <div className="empty-state">
+                    <h3>No matching clothes found</h3>
+                    <p>Try changing your search or category filter.</p>
+                  </div>
                 ) : (
-                  <div className="image-placeholder">
-                    Image unavailable
+                  <div className="clothing-grid">
+                    {filteredItems.map((item) => (
+                      <article className="clothing-card" key={item.id}>
+                        {item.imageUrl ? (
+                          <img
+                            src={item.imageUrl}
+                            alt={item.name}
+                            className="clothing-image"
+                          />
+                        ) : (
+                          <div className="image-placeholder">
+                            Image unavailable
+                          </div>
+                        )}
+
+                        <div className="clothing-details">
+                          <h3>{item.name}</h3>
+                          <span className="category-tag">
+                            {categories.find(
+                              (c) => c.value === item.category
+                            )?.label || item.category}
+                          </span>
+
+                          {item.color && <p>Colour: {item.color}</p>}
+                          {item.pattern && <p>Pattern: {item.pattern}</p>}
+                          {item.notes && <p>{item.notes}</p>}
+
+                          <button
+                            className="edit-button"
+                            onClick={() => handleEdit(item)}
+                          >
+                            Edit item
+                          </button>
+
+                          <button
+                            className="delete-button"
+                            onClick={() => handleDelete(item)}
+                            disabled={deletingId === item.id}
+                          >
+                            {deletingId === item.id
+                              ? "Deleting..."
+                              : "Delete item"}
+                          </button>
+                        </div>
+                      </article>
+                    ))}
                   </div>
                 )}
+              </section>
 
-                <div className="clothing-details">
-                  <h3>{item.name}</h3>
-                  <span className="category-tag">
-                    {categories.find(
-                      (c) => c.value === item.category
-                    )?.label || item.category}
-                  </span>
+              <OutfitGenerator items={items} />
+            </>
+          )}
+        </>
+      )}
 
-                  {item.color && <p>Colour: {item.color}</p>}
-                  {item.pattern && <p>Pattern: {item.pattern}</p>}
-                  {item.notes && <p>{item.notes}</p>}
+      {activeTab === "profile" && (
+        <ProfileTab
+          user={user}
+          items={items}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          onLogout={() => supabase.auth.signOut()}
+        />
+      )}
 
-                  <button
-                    className="edit-button"
-                    onClick={() => handleEdit(item)}
-                  >
-                    Edit item
-                  </button>
-
-                  <button
-                    className="delete-button"
-                    onClick={() => handleDelete(item)}
-                    disabled={deletingId === item.id}
-                  >
-                    {deletingId === item.id ? "Deleting..." : "Delete item"}
-                  </button>
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
-      </section>
+      <BottomNav
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        userEmail={user?.email}
+        userName={
+          user?.user_metadata?.full_name ||
+          user?.user_metadata?.display_name
+        }
+      />
     </main>
   );
 }
