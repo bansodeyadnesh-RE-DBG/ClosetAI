@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.onrender.closetai_app.twa",
+        "sha256_cert_fingerprints": ["4C:CB:C3:CA:81:C4:34:01:5C:90:53:1C:8F:B1:35:59:F3:B6:E3:21:4A:F1:AC:9D:9D:EF:8E:3C:27:40:62:23"]
+      }
+    }]
