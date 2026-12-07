@@ -2322,3 +2322,57 @@ html[data-theme="dark"] .logout-button-full {
     margin-top: 8px;
   }
 }
+
+.nav-avatar-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+/* ==================== PROFILE AVATAR UPLOAD ==================== */
+
+.profile-avatar-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.profile-avatar-lg {
+  overflow: hidden;
+}
+
+.profile-avatar-img,
+.nav-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.nav-avatar {
+  overflow: hidden;
+}
+
+.avatar-action-btn {
+  padding: 5px 10px !important;
+  border-radius: 999px;
+  border: 1px solid var(--border, #d5d2c8) !important;
+  background: var(--surface-subtle, #f3f2ee) !important;
+  color: var(--text, #1c1f1a) !important;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.avatar-action-btn:hover:not(:disabled) {
+  border-color: #6c7a62 !important;
+}
+
+.avatar-action-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

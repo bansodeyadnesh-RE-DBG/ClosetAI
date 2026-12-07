@@ -27,6 +27,9 @@ const MAX_RAW_SIZE_BYTES = MAX_RAW_SIZE_MB * 1024 * 1024;
 
 function Wardrobe({ user }) {
   const [items, setItems] = useState([]);
+  const [avatarUrl, setAvatarUrl] = useState(
+    user?.user_metadata?.avatar_url || ""
+  );
   const [activeTab, setActiveTab] = useState("wardrobe");
   const [expandedCardId, setExpandedCardId] = useState(null);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -779,6 +782,7 @@ function Wardrobe({ user }) {
           theme={theme}
           onToggleTheme={toggleTheme}
           onLogout={() => supabase.auth.signOut()}
+          onAvatarChange={setAvatarUrl}
         />
       )}
 
@@ -790,6 +794,7 @@ function Wardrobe({ user }) {
           user?.user_metadata?.full_name ||
           user?.user_metadata?.display_name
         }
+        avatarUrl={avatarUrl}
       />
     </main>
   );

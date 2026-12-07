@@ -1,7 +1,15 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { compressImage } from '../lib/compressImage';
 
-export default function ProfileTab({ user, items = [], theme, onToggleTheme, onLogout }) {
+export default function ProfileTab({
+  user,
+  items = [],
+  theme,
+  onToggleTheme,
+  onLogout,
+  onAvatarChange,
+}) {
   const initialDisplayName =
     user?.user_metadata?.full_name ||
     user?.user_metadata?.name ||
@@ -13,6 +21,12 @@ export default function ProfileTab({ user, items = [], theme, onToggleTheme, onL
   const [nameInput, setNameInput] = useState(initialDisplayName);
   const [savingName, setSavingName] = useState(false);
   const [nameError, setNameError] = useState('');
+
+  const [avatarUrl, setAvatarUrl] = useState(user?.user_metadata?.avatar_url || '');
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [avatarError, setAvatarError] = useState('');
+  const fileInputRef = useRef(null);
+
   const [showAbout, setShowAbout] = useState(false);
 
   const initial = displayName.trim().charAt(0).toUpperCase() || 'U';
@@ -20,7 +34,6 @@ export default function ProfileTab({ user, items = [], theme, onToggleTheme, onL
   const handleSaveName = async (e) => {
     e.preventDefault();
     const trimmed = nameInput.trim();
-
     if (!trimmed) {
       setNameError('Name cannot be empty.');
       return;
@@ -42,6 +55,52 @@ export default function ProfileTab({ user, items = [], theme, onToggleTheme, onL
 
     setDisplayName(trimmed);
     setIsEditingName(false);
+  };
+
+  const handleAvatarUpload = async (e) => {
+    const rawFile = e.target.files?.[0];
+    if (!rawFile || !user?.id) return;
+
+    if (rawFile.size > 10 * 1024 * 1024) {
+      setAvatarError('Image is too large. Max size is 10 MB.');
+      return;
+    }
+
+    setUploadingAvatar(true);
+    setAvatarError('');
+
+    try {
+      // Compress to lightweight 400px WebP (~15-30 KB)
+      const compressed = await compressImage(rawFile, 400, 0.8);
+      const filePath = `${user.id}/avatar.webp`;
+
+      const { error: uploadError } = await supabase.storage
+        .from('avatars')
+        .upload(filePath, compressed, {
+          upsert: true,
+          contentType: 'image/webp',
+        });
+
+      if (uploadError) throw uploadError;
+
+      const { data } = supabase.storage.from('avatars').getPublicUrl(filePath);
+      // Cache-busting query param so replaced photo refreshes immediately
+      const freshUrl = `${data.publicUrl}?t=${Date.now()}`;
+
+      const { error: updateError } = await supabase.auth.updateUser({
+        data: { avatar_url: freshUrl },
+      });
+
+      if (updateError) throw updateError;
+
+      setAvatarUrl(freshUrl);
+      if (onAvatarChange) onAvatarChange(freshUrl);
+    } catch (err) {
+      setAvatarError(err.message || 'Failed to upload profile picture.');
+    } finally {
+      setUploadingAvatar(false);
+      e.target.value = '';
+    }
   };
 
   // Compute quick wardrobe stats
@@ -66,7 +125,36 @@ export default function ProfileTab({ user, items = [], theme, onToggleTheme, onL
     <section className="profile-section">
       {/* User Identity Card */}
       <div className="profile-card">
-        <div className="profile-avatar-lg">{initial}</div>
+        <div className="profile-avatar-wrap">
+          <div className="profile-avatar-lg">
+            {avatarUrl ? (
+              <img src={avatarUrl} alt={displayName} className="profile-avatar-img" />
+            ) : (
+              initial
+            )}
+          </div>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handleAvatarUpload}
+            style={{ display: 'none' }}
+          />
+
+          <button
+            type="button"
+            className="avatar-action-btn"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={uploadingAvatar}
+          >
+            {uploadingAvatar
+              ? 'Saving...'
+              : avatarUrl
+              ? 'Replace Photo'
+              : 'Add Photo'}
+          </button>
+        </div>
 
         <div className="profile-identity">
           {!isEditingName ? (
@@ -123,6 +211,7 @@ export default function ProfileTab({ user, items = [], theme, onToggleTheme, onL
 
           <p>{user?.email}</p>
           <span className="member-pill">Member since {joinedDate}</span>
+          {avatarError && <span className="rename-error">{avatarError}</span>}
         </div>
       </div>
 

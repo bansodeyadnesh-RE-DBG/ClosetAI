@@ -1,4 +1,10 @@
-export default function BottomNav({ activeTab, setActiveTab, userEmail, userName }) {
+export default function BottomNav({
+  activeTab,
+  setActiveTab,
+  userEmail,
+  userName,
+  avatarUrl,
+}) {
   const initial = (userName || userEmail || 'U').trim().charAt(0).toUpperCase();
 
   return (
@@ -39,7 +45,13 @@ export default function BottomNav({ activeTab, setActiveTab, userEmail, userName
         aria-label="Profile and settings"
         title="Profile"
       >
-        <span className="nav-avatar">{initial}</span>
+        <span className="nav-avatar">
+          {avatarUrl ? (
+            <img src={avatarUrl} alt="Profile" className="nav-avatar-img" />
+          ) : (
+            initial
+          )}
+        </span>
       </button>
     </nav>
   );
