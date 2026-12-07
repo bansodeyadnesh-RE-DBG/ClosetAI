@@ -4,6 +4,7 @@ import { supabase } from "../lib/supabase";
 import OutfitGenerator from "./OutfitGenerator";
 import BottomNav from "./BottomNav";
 import ProfileTab from "./ProfileTab";
+import InboxDrawer from "./InboxDrawer";
 
 const categories = [
   { value: "tshirt", label: "T-Shirt" },
@@ -33,6 +34,7 @@ function Wardrobe({ user }) {
   const [activeTab, setActiveTab] = useState("wardrobe");
   const [expandedCardId, setExpandedCardId] = useState(null);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isInboxOpen, setIsInboxOpen] = useState(false);
   const [theme, setTheme] = useState(
     () => localStorage.getItem("closetai-theme") || "dark"
   );
@@ -451,6 +453,26 @@ function Wardrobe({ user }) {
     <main className="wardrobe-page">
       <header className="top-bar-minimal">
         <div className="top-bar-left">
+          <button
+            type="button"
+            className="inbox-trigger-btn"
+            onClick={() => setIsInboxOpen(true)}
+            aria-label="Open inbox"
+            title="Inbox & Friends"
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+            </svg>
+          </button>
           <h1>
             {activeTab === "wardrobe" && "My Wardrobe"}
             {activeTab === "add" &&
@@ -785,6 +807,12 @@ function Wardrobe({ user }) {
           onAvatarChange={setAvatarUrl}
         />
       )}
+
+      <InboxDrawer
+        isOpen={isInboxOpen}
+        onClose={() => setIsInboxOpen(false)}
+        user={user}
+      />
 
       <BottomNav
         activeTab={activeTab}
