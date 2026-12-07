@@ -40,7 +40,7 @@ function Wardrobe({ user }) {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isInboxOpen, setIsInboxOpen] = useState(false);
   const [isCameraOpen, setIsCameraOpen] = useState(false);
-  const { swipeHandlers, swipeStyle } = useSwipeTabs({
+  const { swipeHandlers, trackStyle } = useSwipeTabs({
     tabs: DOCK_TABS,
     activeTab,
     onChangeTab: (nextTab) => {
@@ -519,12 +519,7 @@ function Wardrobe({ user }) {
   });
 
   return (
-    <main className="wardrobe-page">
-      <div
-        className="wardrobe-swipe-container"
-        {...swipeHandlers}
-        style={swipeStyle}
-      >
+    <div className="wardrobe-page">
       <header className="top-bar-minimal">
         <div className="top-bar-left">
           <button
@@ -639,8 +634,10 @@ function Wardrobe({ user }) {
         <div className="success-message">{message}</div>
       )}
 
-      {activeTab === "add" && (
-        <section className="upload-section">
+      <main className="swipe-viewport" {...swipeHandlers}>
+        <div className="swipe-track" style={trackStyle}>
+          <section className="swipe-pane">
+            <section className="upload-section">
           <h2>
             {editingItem ? "Edit clothing item" : "Add a clothing item"}
           </h2>
@@ -763,11 +760,10 @@ function Wardrobe({ user }) {
               </button>
             )}
           </form>
-        </section>
-      )}
+            </section>
+          </section>
 
-      {activeTab === "wardrobe" && (
-        <>
+          <section className="swipe-pane">
           {loading ? (
             <p className="empty-message">Loading your wardrobe...</p>
           ) : items.length === 0 ? (
@@ -917,20 +913,20 @@ function Wardrobe({ user }) {
               />
             </>
           )}
-        </>
-      )}
+          </section>
 
-      {activeTab === "profile" && (
-        <ProfileTab
-          user={user}
-          items={items}
-          theme={theme}
-          onToggleTheme={toggleTheme}
-          onLogout={() => supabase.auth.signOut()}
-          onAvatarChange={setAvatarUrl}
-        />
-      )}
-      </div>
+          <section className="swipe-pane">
+            <ProfileTab
+              user={user}
+              items={items}
+              theme={theme}
+              onToggleTheme={toggleTheme}
+              onLogout={() => supabase.auth.signOut()}
+              onAvatarChange={setAvatarUrl}
+            />
+          </section>
+        </div>
+      </main>
 
       <CameraModal
         isOpen={isCameraOpen}
@@ -957,7 +953,7 @@ function Wardrobe({ user }) {
         }
         avatarUrl={avatarUrl}
       />
-    </main>
+    </div>
   );
 }
 

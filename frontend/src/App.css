@@ -3716,10 +3716,28 @@ html[data-theme="dark"] .logout-button-full {
   cursor: not-allowed;
 }
 
-/* ==================== MOBILE SWIPE NAVIGATION ==================== */
+/* ==================== MOBILE SWIPE CAROUSEL ==================== */
 
-.wardrobe-swipe-container {
-  will-change: transform;
+html,
+body {
+  overscroll-behavior-y: contain;
+}
+
+.swipe-viewport {
+  width: 100%;
+  overflow-x: hidden;
   touch-action: pan-y;
-  overflow-x: clip;
+}
+
+.swipe-track {
+  display: flex;
+  width: 100%;
+  will-change: transform;
+}
+
+.swipe-pane {
+  flex: 0 0 100%;
+  width: 100%;
+  min-width: 100%;
+  box-sizing: border-box;
 }

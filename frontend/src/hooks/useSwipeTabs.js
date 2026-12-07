@@ -7,7 +7,7 @@ export function useSwipeTabs({ tabs, activeTab, onChangeTab, disabled = false })
   const touchStart = useRef({ x: 0, y: 0, time: 0 });
   const axisLock = useRef(null); // 'x' | 'y' | null
 
-  const currentIndex = tabs.indexOf(activeTab);
+  const currentIndex = Math.max(0, tabs.indexOf(activeTab));
 
   const shouldIgnoreTarget = (target) => {
     if (!target) return false;
@@ -31,18 +31,19 @@ export function useSwipeTabs({ tabs, activeTab, onChangeTab, disabled = false })
     const dx = touch.clientX - touchStart.current.x;
     const dy = touch.clientY - touchStart.current.y;
 
-    // Decide horizontal vs vertical after 10px of movement
+    // Decide horizontal vs vertical after 12px of movement
+    // 0.75 ratio allows natural diagonal thumb swipes (high-to-low)
     if (!axisLock.current) {
-      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
-      axisLock.current = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y';
+      if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
+      axisLock.current = Math.abs(dx) >= Math.abs(dy) * 0.75 ? 'x' : 'y';
     }
 
     if (axisLock.current !== 'x') return;
 
-    // Add rubber-band resistance when pulling past the first or last tab
+    // Subtle rubber-band resistance at the first and last tab
     const isAtStartEdge = currentIndex === 0 && dx > 0;
     const isAtEndEdge = currentIndex === tabs.length - 1 && dx < 0;
-    const dampedDx = isAtStartEdge || isAtEndEdge ? dx * 0.25 : dx;
+    const dampedDx = isAtStartEdge || isAtEndEdge ? dx * 0.22 : dx;
 
     setIsDragging(true);
     setDragOffset(dampedDx);
@@ -51,10 +52,11 @@ export function useSwipeTabs({ tabs, activeTab, onChangeTab, disabled = false })
   const onTouchEnd = () => {
     if (axisLock.current === 'x') {
       const elapsed = Math.max(Date.now() - touchStart.current.time, 1);
-      const velocity = Math.abs(dragOffset) / elapsed; // px per ms
-      const threshold = window.innerWidth * 0.22;
+      const velocity = Math.abs(dragOffset) / elapsed;
+      const threshold = window.innerWidth * 0.2;
 
-      const passedThreshold = Math.abs(dragOffset) > threshold || (velocity > 0.45 && Math.abs(dragOffset) > 35);
+      const passedThreshold =
+        Math.abs(dragOffset) > threshold || (velocity > 0.35 && Math.abs(dragOffset) > 30);
 
       if (passedThreshold) {
         if (dragOffset < 0 && currentIndex < tabs.length - 1) {
@@ -78,9 +80,11 @@ export function useSwipeTabs({ tabs, activeTab, onChangeTab, disabled = false })
       onTouchEnd,
       onTouchCancel: onTouchEnd,
     },
-    swipeStyle: {
-      transform: dragOffset ? `translate3d(${dragOffset}px, 0, 0)` : 'translate3d(0, 0, 0)',
-      transition: isDragging ? 'none' : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+    trackStyle: {
+      transform: `translate3d(calc(-${currentIndex * 100}% + ${dragOffset}px), 0, 0)`,
+      transition: isDragging
+        ? 'none'
+        : 'transform 380ms cubic-bezier(0.22, 1, 0.36, 1)',
     },
   };
 }
