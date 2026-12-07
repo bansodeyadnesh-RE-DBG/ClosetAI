@@ -1076,6 +1076,37 @@ h1 {
   gap: 20px;
 }
 
+.outfits-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 4px 0 14px;
+}
+
+.outfits-toolbar-label {
+  color: var(--text, #1c1f1a);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.regenerate-outfits-btn {
+  padding: 8px 13px;
+  border: 1px solid #6c7a62;
+  border-radius: 999px;
+  background: #6c7a62;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.regenerate-outfits-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
 .outfit-card {
   border: 1px solid #e8e5dd;
   border-radius: 16px;
@@ -1111,6 +1142,8 @@ h1 {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 .manual-outfit-trigger {
@@ -1279,6 +1312,22 @@ h1 {
 
 .share-outfit-btn:hover {
   background: rgba(108, 122, 98, 0.28) !important;
+}
+
+.delete-outfit-btn {
+  padding: 7px 10px;
+  border: 1px solid rgba(180, 35, 24, 0.4) !important;
+  border-radius: 9px;
+  background: transparent !important;
+  color: #b42318 !important;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.delete-outfit-btn:hover {
+  background: rgba(180, 35, 24, 0.1) !important;
 }
 
 .outfit-items-row {
@@ -3365,4 +3414,59 @@ html[data-theme="dark"] .logout-button-full {
   background: rgba(108, 122, 98, 0.2);
   border: 1px solid rgba(108, 122, 98, 0.55);
   color: #b7c9aa;
+}
+
+/* ==================== OUTFIT REGENERATE & DELETE BUTTONS ==================== */
+
+.outfits-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16px;
+  margin-bottom: 10px;
+}
+
+.outfits-toolbar-label {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted, #a1a1aa);
+}
+
+.regenerate-outfits-btn {
+  padding: 6px 13px !important;
+  border-radius: 999px;
+  border: 1px solid var(--border, #2c2f36) !important;
+  background: var(--surface-subtle, #24272c) !important;
+  color: var(--text, #f4f4f5) !important;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.regenerate-outfits-btn:hover:not(:disabled) {
+  border-color: #6c7a62 !important;
+  background: rgba(108, 122, 98, 0.18) !important;
+}
+
+.regenerate-outfits-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.delete-outfit-btn {
+  padding: 5px 10px !important;
+  border-radius: 999px;
+  border: 1px solid rgba(248, 113, 113, 0.4) !important;
+  background: rgba(248, 113, 113, 0.1) !important;
+  color: #fca5a5 !important;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.delete-outfit-btn:hover {
+  background: rgba(248, 113, 113, 0.24) !important;
+  border-color: rgba(248, 113, 113, 0.7) !important;
 }
